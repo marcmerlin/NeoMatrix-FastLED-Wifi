@@ -74,7 +74,7 @@ namespace Aiko {
   }
 
   void EventManager::addOneShotHandler(void (*handlerFunction)(), unsigned int delay) {
-    addHandler(handlerFunction, 0, delay);
+    addHandler(handlerFunction, 0, false, delay);
   }
 
   // Specify whether to run the default queue, or the ISR safe queue
@@ -93,8 +93,10 @@ namespace Aiko {
       if (handler->in_ISR != run_ISR) continue;
       if (handler->countdown_ <= 0) {
         handler->fire();
-        if (handler->period_ > 0)
+        if (handler->period_ > 0) {
           handler->countdown_ += handler->period_;
+          if (handler->countdown_ <= 0) handler->countdown_ = handler->period_;
+        }
         else {
           removeHandler(handler);
           free(handler);
