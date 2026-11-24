@@ -37,15 +37,15 @@ void yuv2rgb(uint8_t y, uint8_t u, uint8_t v, uint8_t *r, uint8_t *g, uint8_t *b
 
 // The code assumes mw<=CAPTURE_W and mh<CAPTURE_H, i.e. that the
 // RGBPanel display is smaller than the camera capture.
-uint16_t capt_offx = (CAPTURE_W - mw)/2;
-uint16_t capt_offy = (CAPTURE_H - mh)/2;
-
 void v4l2fb(bool mirror) {
     uint8_t y1, u, v, y2;
     uint8_t r, g, b;
     uint32_t i;
     uint16_t X;
 
+    if (mw > CAPTURE_W || mh > CAPTURE_H || !buffer_.start || buffer_.start == MAP_FAILED) return;
+    uint16_t capt_offx = (CAPTURE_W - mw)/2;
+    uint16_t capt_offy = (CAPTURE_H - mh)/2;
     for (uint16_t y = 0; y<mh; y++) {
 	for (uint16_t x = 0; x<mw; x+=2) {
 	    i = ((y+capt_offy)*CAPTURE_W + capt_offx+x)*2;
@@ -76,8 +76,9 @@ bool v4lcapture_loop(bool mirror)
 {
     if (v4lfailed) return 1;
     mainloop();
+    if (v4lfailed) return 1;
     v4l2fb(mirror);
-    matrix->show();
+    matrix_show();
     return 0;
 }
 
@@ -85,7 +86,7 @@ bool v4lcapture_setup()
 {
     dev_name = "/dev/video0";
     open_device();
-    init_device();
-    start_capturing();
+    if (!v4lfailed) init_device();
+    if (!v4lfailed) start_capturing();
     return v4lfailed;
 }

@@ -178,7 +178,7 @@ void td_loop() {
   }
 
   driftx = constrain(driftx, MIDLX - MIDLX / 3, MIDLX + MIDLX / 3);//constrain the center, probably never gets evoked any more but was useful at one time to keep the graphics on the screen....
-  drifty = constrain(drifty, MIDLY - MIDLY / 3, MIDLY - MIDLY / 3);
+  drifty = constrain(drifty, MIDLY - MIDLY / 3, MIDLY + MIDLY / 3);
   // test for frame rate,  every 15 frames
 
   // this calls the pre frame fade,based on a byte "bfade" which is mostly random, but sometimes assignes for a specific effect
@@ -441,7 +441,7 @@ void bkboxer() {
   }
 }
 
-void drawstar(byte xlocl, byte ylocl, byte biggy, byte little, byte points, byte dangle, byte koler)// random multipoint star
+void drawstar(int16_t xlocl, int16_t ylocl, int16_t biggy, int16_t little, byte points, byte dangle, byte koler)// random multipoint star
 {
   if (counter == 0) {
     shifty = 3;//move quick
@@ -573,7 +573,7 @@ void bkstarer() {
   {
     if (counter - bringdelay <= MATRIX_WIDTH + 20)
     {
-      //void drawstar(byte xlocl, byte ylocl, byte biggy, byte little, byte points, byte dangle, byte koler)// random multipoint star
+      //void drawstar(int16_t xlocl, int16_t ylocl, int16_t biggy, int16_t little, byte points, byte dangle, byte koler)// random multipoint star
       drawstar(driftx, drifty, 2 * (MATRIX_WIDTH - (counter - bringdelay) + 15), 15 + MATRIX_WIDTH - (counter - bringdelay), pointyfix, blender - h, h  - 60);
       drawstar(driftx, drifty, 2 * (MATRIX_WIDTH - (counter - bringdelay) + 10), 10 + MATRIX_WIDTH - (counter - bringdelay), pointyfix, blender - h, h  - 50);
       drawstar(driftx, drifty, 2 * (MATRIX_WIDTH - (counter - bringdelay) + 5), 5 + MATRIX_WIDTH - (counter - bringdelay), pointyfix, blender - h, h  - 40);
@@ -1343,9 +1343,9 @@ void adjustme() {  // applies the screen wide effect
 }
 
 void mirror() {
-  for (xx = 0; xx < MATRIX_WIDTH; xx++)
-    for (yy = 0; yy < MIDLY; yy++)
-      zeds(xx, yy) = zeds(xx, MATRIX_HEIGHT - yy - 1);
+  for (uint16_t x = 0; x < MATRIX_WIDTH; x++)
+    for (uint16_t y = 0; y < MIDLY; y++)
+      zeds(x, y) = zeds(x, MATRIX_HEIGHT - y - 1);
 
 }
 

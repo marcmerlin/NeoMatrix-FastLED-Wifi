@@ -104,13 +104,16 @@ static int read_frame(void)
 
 		default:
 			errno_exit_("VIDIOC_DQBUF");
+			return 0;
 		}
 	}
 
 	process_image(buffer_.start, buf.bytesused);
 
-	if (-1 == xioctl(fd, VIDIOC_QBUF, &buf))
+	if (-1 == xioctl(fd, VIDIOC_QBUF, &buf)) {
 		errno_exit_("VIDIOC_QBUF");
+		return 0;
+	}
         return 1;
 }
 
@@ -134,15 +137,18 @@ static void mainloop(void)
 			if (EINTR == errno)
 				continue;
 			errno_exit_("select");
+			return;
 		}
 
 		if (0 == r) {
 			fprintf(stderr, "select timeout\n");
 			exit_(EXIT_FAILURE);
+			return;
 		}
 
 		if (read_frame())
 			break;
+		if (v4lfailed) return;
 		/* EAGAIN - continue select loop. */
 	}
 }
@@ -158,11 +164,15 @@ static void start_capturing(void)
 	buf.memory = V4L2_MEMORY_MMAP;
 	buf.index = 0;
 
-	if (-1 == xioctl(fd, VIDIOC_QBUF, &buf))
+	if (-1 == xioctl(fd, VIDIOC_QBUF, &buf)) {
 		errno_exit_("VIDIOC_QBUF");
+		return;
+	}
 	type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-	if (-1 == xioctl(fd, VIDIOC_STREAMON, &type))
+	if (-1 == xioctl(fd, VIDIOC_STREAMON, &type)) {
 		errno_exit_("VIDIOC_STREAMON");
+		return;
+	}
 }
 
 static void init_mmap(void)
@@ -183,12 +193,14 @@ static void init_mmap(void)
                 } else {
                         errno_exit_("VIDIOC_REQBUFS");
                 }
+                return;
         }
 
         if (req.count < 2) {
                 fprintf(stderr, "Insufficient buffer memory on %s\n",
                          dev_name);
                 exit_(EXIT_FAILURE);
+                return;
         }
 
 	struct v4l2_buffer buf;
@@ -199,8 +211,10 @@ static void init_mmap(void)
 	buf.memory      = V4L2_MEMORY_MMAP;
 	buf.index       = 0;
 
-	if (-1 == xioctl(fd, VIDIOC_QUERYBUF, &buf))
+	if (-1 == xioctl(fd, VIDIOC_QUERYBUF, &buf)) {
 		errno_exit_("VIDIOC_QUERYBUF");
+		return;
+	}
 
 	buffer_.length = buf.length;
 	buffer_.start = (char *)
@@ -229,18 +243,21 @@ static void init_device(void)
                 } else {
                         errno_exit_("VIDIOC_QUERYCAP");
                 }
+                return;
         }
 
         if (!(cap.capabilities & V4L2_CAP_VIDEO_CAPTURE)) {
                 fprintf(stderr, "%s is no video capture device\n",
                          dev_name);
                 exit_(EXIT_FAILURE);
+                return;
         }
 
 	if (!(cap.capabilities & V4L2_CAP_STREAMING)) {
 		fprintf(stderr, "%s does not support streaming i/o\n",
 			 dev_name);
 		exit_(EXIT_FAILURE);
+		return;
 	}
 
 
@@ -278,10 +295,19 @@ static void init_device(void)
 	fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_YUYV;
 	//fmt.fmt.pix.field       = V4L2_FIELD_INTERLACED;
 
-	if (-1 == xioctl(fd, VIDIOC_S_FMT, &fmt))
+	if (-1 == xioctl(fd, VIDIOC_S_FMT, &fmt)) {
 		errno_exit_("VIDIOC_S_FMT");
+		return;
+	}
 
 	/* Note VIDIOC_S_FMT may change width and height. */
+	CAPTURE_W = fmt.fmt.pix.width;
+	CAPTURE_H = fmt.fmt.pix.height;
+	if (fmt.fmt.pix.pixelformat != V4L2_PIX_FMT_YUYV) {
+		fprintf(stderr, "%s does not support YUYV\n", dev_name);
+		exit_(EXIT_FAILURE);
+		return;
+	}
 
         /* Buggy driver paranoia. */
         min = fmt.fmt.pix.width * 2;
@@ -302,11 +328,13 @@ static void open_device(void)
                 fprintf(stderr, "Cannot identify '%s': %d, %s\n",
                          dev_name, errno, strerror(errno));
                 exit_(EXIT_FAILURE);
+                return;
         }
 
         if (!S_ISCHR(st.st_mode)) {
                 fprintf(stderr, "%s is no device\n", dev_name);
                 exit_(EXIT_FAILURE);
+                return;
         }
 
         fd = open(dev_name, O_RDWR /* required */ | O_NONBLOCK, 0);

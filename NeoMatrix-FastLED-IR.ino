@@ -17,26 +17,15 @@
 // on chips that are capable of it. This allows IR + Neopixel to work on Teensy v3.1 and most
 // other 32bit CPUs.
 
-// Compile on ESP8266 WeMos D1 R2 & mini (obsolete), ESP32-dev, or ArduinoOnPC for linux
-// Now using Waveshare ESP32-S3-Zero for smaller chip with built in neopixel
+// Used to compile on ESP8266 WeMos D1 R2 & mini with IR (obsolete)
+// Now build with ESP32-dev, or ArduinoOnPC for linux
+// More recently Waveshare ESP32-S3-Zero for smaller chip with built in neopixel
 // use 2MB/2MB CDG and JTAG, CDC on boot enabled (allows Serial console), upload mode hardware CDC
 
 // Force 24x32 on ESP32 for bright daylight display (obsolete display)
 //#ifdef ESP32
 //#define M32BY8X3
 //#endif
-
-// Somehow this code plus the new ESP32 core I don't control makes the chip run out of stack
-// which creates horrible unexplainable crashes. Also, I have not managed to modify the stack
-// size from within my code without changing the core library
-// Change default in ./cores/esp32/main.cpp (was just 1KB short after update to newer core)
-// With new ESP core, set Arduino and Events to run on core 1
-// these do not seem to work (defined too late)
-//#define ARDUINO_LOOP_STACK_SIZE 16384
-//#define CONFIG_ARDUINO_LOOP_STACK_SIZE 16384
-// This sets Arduino Stack Size - comment this line to use default 8K stack size
-//This should work, but causes the the other code not to compile. Why?
-//SET_LOOP_TASK_STACK_SIZE(1024 * 16);
 
 /* 
 How do ESP32 and Rpi communicate? 
@@ -392,6 +381,7 @@ uint8_t strip_speed = 50;
     }
 
     int send_serial(const char *xstr) {
+	if (ttyfd < 0) return -1;
 	int wlen;
 	int xlen = strlen(xstr);
 
@@ -414,21 +404,32 @@ uint8_t strip_speed = 50;
 
     // Populates rPI_IP for display, but returns number to send to ESP32
     char *get_rPI_IP() {
-        static char rPI_IPn[11]; // IP address in number to send 
+        static char rPI_IPn[11]; // IP address in ascii
         FILE *fp;
-        //fp = popen("hostname -I", "r");
-        fp = popen("cat /root/IP", "r");
-        fgets(rPI_IP, 19, fp);
+        rPI_IP[0] = '\0';
+        rPI_IP_addr = 0;
+        rPI_IPn[0] = '\0';
+        fp = fopen("/root/IP", "r");
+        if (!fp) {
+            printf("Error opening /root/IP: %s\n", strerror(errno));
+            return rPI_IPn;
+        }
+        if (!fgets(rPI_IP, sizeof(rPI_IP), fp)) {
+            rPI_IP[0] = '\0';
+        }
+        fclose(fp);
         rPI_IP_addr = Swap4Bytes(inet_addr(rPI_IP));
-        snprintf(rPI_IPn, 11, "%ud", rPI_IP_addr);
+        snprintf(rPI_IPn, sizeof(rPI_IPn), "%u", rPI_IP_addr);
         printf("Read /root/IP as %s and Converted to IP %8x\n", rPI_IP, rPI_IP_addr); 
         return rPI_IPn;
     }
     void rPi_send_IP_to_ESP32() {
         static uint32_t addr = 0;
-        
-        send_serial(get_rPI_IP());
-        if (rPI_IP_addr && rPI_IP_addr != 0xffffffff && rPI_IP_addr != addr) {
+        char *ipstr = get_rPI_IP();
+        if (!rPI_IP_addr || rPI_IP_addr == 0xffffffff) return;
+        send_serial(ipstr);
+        send_serial("\n");
+        if (rPI_IP_addr != addr) {
             printf("Read new IP %8x to replace %8x, trigger sendip\n", rPI_IP_addr, addr); 
             addr = rPI_IP_addr;
             send_serial("i");
@@ -472,7 +473,7 @@ uint8_t strip_speed = 50;
 
 	    set_interface_attribs(ttyfd, B115200);
 	    // empty input buffer of possible garbage
-	    while (read(ttyfd, &s, 1)) {}
+	    while (read(ttyfd, &s, 1) > 0) {}
 	    esp32_connected = true;
 	    if (firstconnection) {
 		// First time code starts, tell ESP32 to trigger the IP screen.
@@ -806,7 +807,7 @@ uint8_t tfsf(uint32_t unused) {
     uint8_t idx = 3;
 
     // For bigger screens, use the zoom version in static fully zoomed mode.
-    if (mh >= 64) { tfsf_zoom(99); return 255; }
+    if (mh >= 64) { return tfsf_zoom(99); }
 
     // For smaller displays, flash letters one by one.
     if (MATRIX_RESET_DEMO) {
@@ -869,7 +870,7 @@ uint8_t tfsf(uint32_t unused) {
     #endif
 
     if (startfade > -1)  {
-	for (uint16_t i = 0; i < NUMMATRIX; i++) matrixleds[i].nscale8(248-spd*2);
+	for (uint32_t i = 0; i < NUMMATRIX; i++) matrixleds[i].nscale8(248-spd*2);
     }
     l++;
 
@@ -959,7 +960,10 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
 	    else if (zoom_type == 0) { done = 1; delayframe = max((speed - faster*10) * 1, 3); }
 		 else direction = 2;
 	} else {
-	    repeat--;
+	    if (--repeat == 0) {
+		MATRIX_RESET_DEMO = true;
+		return 0;
+	    }
 	}
 
     } else if (zoom_type == 1) {
@@ -1031,7 +1035,7 @@ uint8_t rotate_text(uint32_t whichone=0) {
 
     // https://choonwear.com/search?q=trance&options%5Bprefix%5D=last
     // 
-    const char *text[][6] = {
+    static const char * const text[][6] = {
 	{ "EAT",    "SLEEP",	"RAVE",		"REPEAT",   "",		    "" },	// 0
 	{ "EAT",    "SLEEP",	"TRANCE",	"REPEAT",   "",		    "" },
 	{ "Trance.","Because",	"I'm socially",	"awkward.", "",		    "" },
@@ -1060,10 +1064,10 @@ uint8_t rotate_text(uint32_t whichone=0) {
 	{ "Make",   "Trance",	"Great",	"Again",    "",		    "" }, //25
     };
 
-    if (PANELCONFNUM == 2) text[0][2] = "BURN";
+    if (whichone >= ARRAY_SIZE(text)) return 0;
 
     // https://www.w3schools.com/colors/colors_picker.asp
-    uint32_t color[][6] = {
+    static const uint32_t color[][6] = {
 	{ 0xFF0000, 0xB0B000,	0x00FF00,	0x00B0B0,   0,		    0 },	// 0
 	{ 0xFF0000, 0xB0B000,	0x00FF00,	0x00B0B0,   0,		    0 },
 	{ 0xFF3300, 0xFFFFFF,	0xFFFFFF,	0xFFFFFF,   0,		    0 }, // awkward
@@ -1092,7 +1096,7 @@ uint8_t rotate_text(uint32_t whichone=0) {
 	{ 0xFFFFFF, 0xCC33FF,	0xCC6699,	0xFFFF00,   0,		    0 }, // 25 Great Again
     };
 
-    uint16_t y_offset_192[][6] = { 
+    static const uint16_t y_offset_192[][6] = { 
 	{ 0,	0,	0,	0,	0,	0 },
 	{ 90,	0,	0,	0,	0,	0 },
 	{ 70,	140,	0,	0,	0,	0 },
@@ -1104,7 +1108,7 @@ uint8_t rotate_text(uint32_t whichone=0) {
 
     static uint16_t y_offset_128[7][6];
 
-    uint16_t y_offset_96[][6] = { 
+    static const uint16_t y_offset_96[][6] = { 
 	{ 0,	0,	0,	0,	0,	0 },
 	{ 48,	0,	0,	0,	0,	0 },
 	{ 30,	60,	0,	0,	0,	0 },
@@ -1114,7 +1118,7 @@ uint8_t rotate_text(uint32_t whichone=0) {
 	{ 10,	26,	42,	58,	76,	95 },
     };
 
-    uint16_t y_offset_64[][6] = { 
+    static const uint16_t y_offset_64[][6] = { 
 	{ 0,	0,	0,	0,	0,	0 },
 	{ 16,	0,	0,	0,	0,	0 },
 	{ 10,	20,	0,	0,	0,	0 },
@@ -1124,7 +1128,7 @@ uint8_t rotate_text(uint32_t whichone=0) {
 	{ 0,	0,	0,	0,	0,	0 },
     };
 
-    uint16_t y_offset_32[][6] = { 
+    static const uint16_t y_offset_32[][6] = { 
 	{ 0,	0,	0,	0,	0,	0 },
 	{ 16,	0,	0,	0,	0,	0 },
 	{ 15,	25,	0,	0,	0,	0 },
@@ -1139,12 +1143,14 @@ uint8_t rotate_text(uint32_t whichone=0) {
     static uint8_t maxstr = 0;
 
     // only populate the array once since it's static
-    if (! y_offset_128[5][5]) {
+    static bool y_offset_128_init = false;
+    if (! y_offset_128_init) {
         for (uint8_t i = 0; i < 7; i++) {
             for (uint8_t j = 0; j < 6; j++) {
                 y_offset_128[i][j] = y_offset_192[i][j] * 2 / 3;
             }
         }
+        y_offset_128_init = true;
     }
 
 
@@ -1160,7 +1166,8 @@ uint8_t rotate_text(uint32_t whichone=0) {
       numlines = 0;
       for (uint8_t l = 0; l < 6; l++) {
           if (color[whichone][l]) numlines = l+1;
-          uint8_t length = strlen(text[whichone][l]);
+          const char *word = (whichone == 0 && l == 2 && PANELCONFNUM == 2) ? "BURN" : text[whichone][l];
+          uint8_t length = strlen(word);
           maxstr = max(length, maxstr);
       }
       //printf("Got %d lines for %d. Max length: %d\n", numlines, whichone, maxstr);
@@ -1210,7 +1217,8 @@ uint8_t rotate_text(uint32_t whichone=0) {
       // these values are not correct, but will compile without error
       else  line =  y_offset_32[numlines][l];
       // printf("Got %d  %d out of %d\n", whichone, l, numlines);
-      String textdisp = String(text[whichone][l]);
+      const char *word = (whichone == 0 && l == 2 && PANELCONFNUM == 2) ? "BURN" : text[whichone][l];
+      String textdisp = String(word);
       if (mh <=  96) textdisp.toUpperCase();
 
       if (l != numlines-1) {
@@ -1318,7 +1326,7 @@ uint8_t esrbtr_flash(uint32_t trance=false) {
 	//fadeToBlackBy( matrixleds, NUMMATRIX, 20*spd);
 	// For reasons I don't understand, fadetoblack causes display corruption in this case
 	// while looping nscale (ideally mostly the same thing), works.
-	for (uint16_t i = 0; i < NUMMATRIX; i++) matrixleds[i].nscale8(242-spd*4);
+	for (uint32_t i = 0; i < NUMMATRIX; i++) matrixleds[i].nscale8(242-spd*4);
     }
 
     if (state > 100/spd) {
@@ -1351,6 +1359,8 @@ uint8_t display_text(const char *text, int16_t x, int16_t y, uint16_t loopcnt = 
     }
 
     if (MATRIX_RESET_DEMO) {
+	dx = x;
+	dy = y;
 	if (!f) {
 	    if (!fontsel) {
 		Serial.print("Need to display: '");
@@ -1392,7 +1402,7 @@ uint8_t display_text(const char *text, int16_t x, int16_t y, uint16_t loopcnt = 
 		    break;
 		}
 		dx = 0;
-		dy = (MATRIX_HEIGHT - h)/2 + fontheight;
+		dy = ((int16_t)MATRIX_HEIGHT - (int16_t)h)/2 + fontheight;
 	    } else {
 		switch (fontsel) {
 		case 1:
@@ -1455,13 +1465,13 @@ uint8_t display_text(const char *text, int16_t x, int16_t y, uint16_t loopcnt = 
 	    }
 	}
 	matrix->setFont(f);
-	matrix->setTextSize(zoom);
 
 	state = 0;
 	MATRIX_RESET_DEMO = false;
 	matrix->clear();
     }
 
+    matrix->setTextSize(zoom);
     matrix->setCursor(dx, dy);
     state++;
 
@@ -2361,6 +2371,13 @@ uint8_t GifAnim(uint32_t idx) {
     if (idx == 65535) return 0;
     // Avoid crashes due to overflows
     idx = idx % GIF_CNT;
+    #ifdef ESP32
+        if (idx > LASTESP32IDX) {
+            // when using ESP32 to control an rPi, we can get GIF indexes that do
+            // not exist on ESP32. If so, convert them to a locally viewable one.
+            idx = ((idx - LASTESP32IDX - 1) % (LASTESP32 - FIRSTESP32 + 1)) + FIRSTESP32;
+        }
+    #endif
 
     if (MATRIX_RESET_DEMO) {
         MATRIX_RESET_DEMO = false;
@@ -2371,13 +2388,6 @@ uint8_t GifAnim(uint32_t idx) {
             if (ttyfd >= 0 && esp32_connected) GIFLOOPSEC = 1000;
         #else
             GIFLOOPSEC *= 2;
-        #endif
-        #ifdef ESP32
-	          if (idx > LASTESP32IDX) {
-                // when using ESP32 to control an rPi, we can get GIF indexes that do
-                // not exist on ESP32. If so, convert them to a locally viewable one.
-                idx = ((idx - LASTESP32IDX -1) % (LASTESP32 - FIRSTESP32)) + FIRSTESP32;
-            }
         #endif
         OFFSETX = animgif[idx].offx;
         OFFSETY = animgif[idx].offy;
@@ -2493,7 +2503,7 @@ uint8_t scrollBigtext(uint32_t unused) {
 	MATRIX_RESET_DEMO = false;
 	panOrBounce(&x, &y, 54*6, ARRAY_SIZE(text)*7, true);
 	for (uint8_t i=0; i<=textlines-1; i++) {
-	    textcolor[i] = random8(96) * 65536 + (127 + random8(128))* 256, random8(96);
+	    textcolor[i] = random8(96) * 65536 + (127 + random8(128)) * 256 + random8(96);
 	    //Serial.print("Setup color mapping: ");
 	    //Serial.println(textcolor[i], HEX);
 	}
@@ -3014,7 +3024,7 @@ uint8_t web_text_input(uint32_t unused) {
     static uint8_t ret;
     // If first char is a digit, we assume it's a full string with coordinates
     // to display a number, prepend '>'
-    if (DISPLAYTEXT.c_str()[0] < 58 && DISPLAYTEXT.c_str()[2] == ',') {
+    if (DISPLAYTEXT.length() >= 15 && DISPLAYTEXT.c_str()[0] >= '0' && DISPLAYTEXT.c_str()[0] <= '9' && DISPLAYTEXT.c_str()[2] == ',') {
 	// 0123456789012345
 	// XX,YY,LOOP,F,Z,TEXT  (offset of first char, # of times to loop, Font idx, zoom, text (with newlines)
 	uint16_t x, y, loop, fontidx, zoom;
@@ -3633,6 +3643,11 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
     if (directmap) {
 	// bypass MATRIX_STATE (which will now be incorrect) and point directly
 	// to the desired demo without going though demo_mapping array.
+	if (demo < 0 || demo >= DEMO_ARRAY_SIZE || demoidx(demo) >= DEMO_ARRAY_SIZE) {
+	    Serial.print(" ERROR: out of range directmap demo ");
+	    Serial.println(demo);
+	    demo = 0;
+	}
 	MATRIX_DEMO = demo;
 	MATRIX_STATE = demo_mapping[MATRIX_DEMO].reverse;
 	if (MATRIX_LOOP==-1) MATRIX_LOOP = 100;
@@ -3653,7 +3668,13 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
             // of rPi reading it and not able to parse super long lines
             uint8_t demos_tried = 0;
 #endif
+	    uint16_t checked = 0;
 	    do {
+		if (++checked > DEMO_LAST_IDX + 3) {
+		    Serial.println(" ERROR: no enabled demo in current subset!");
+		    MATRIX_DEMO = 0;
+		    break;
+		}
 		// Otherwise prev/next go to the next demo
 		if (demo==DEMO_PREV) if (MATRIX_STATE-- == 0) MATRIX_STATE = DEMO_LAST_IDX;
 		if (demo==DEMO_NEXT) if (++MATRIX_STATE > DEMO_LAST_IDX) MATRIX_STATE = 0;
@@ -3722,8 +3743,10 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
 	Serial.printf("|D:%3d\r\n", MATRIX_DEMO);
 	Serial.flush();
 
+        #ifdef WIFI
         // We changed the current demo, update the selection in the big dropdown
         rebuild_main_page();
+        #endif
     #endif
 
 }
@@ -3827,7 +3850,7 @@ void change_brightness(int8_t change, bool absolute=false) {
     }
     last_brightness_change = millis();
     if (absolute) {
-	brightness = change;
+	brightness = constrain(change, 0, 8);
     } else {
 	brightness = constrain(brightness + change, 0, 8);
     }
@@ -3845,7 +3868,7 @@ void change_brightness(int8_t change, bool absolute=false) {
         uint8_t rgbpanel_brightness = 31+min( (1 << (brightness+2)), 224);
     #endif
     // neopixels are bright, we tone brightness down
-    matrix_brightness = (1 << (brightness-1)) - 1;
+    matrix_brightness = brightness ? ((1 << (brightness-1)) - 1) : 0;
     if (! brightness) { matrix_brightness = 0; rgbpanel_brightness = 0; }
 
     Serial.print("Changing brightness ");
@@ -3867,7 +3890,7 @@ void change_brightness(int8_t change, bool absolute=false) {
 #endif
 #ifdef SMARTMATRIX
     matrixLayer.setBrightness(rgbpanel_brightness);
-#elif RPIRGBPANEL
+#elif defined(RPIRGBPANEL)
     matrix->setBrightness(rgbpanel_brightness);
 #else
     // This is needed if using the ESP32 driver but won't work
@@ -4005,7 +4028,7 @@ void process_config(bool show_summary=false) {
 
 void changeBestOf(uint8_t bestof) {
     SHOW_DEMO_SUBSET = bestof;
-#ifndef ARDUINOONPC
+#ifdef WIFI
     rebuild_advanced_page();
 #endif
 }
@@ -4151,9 +4174,14 @@ void IR_Serial_Handler() {
 			goto endserial;
 		    }
 		    if (readchar == '\\') readchar = '\n';
-		    ptr[0] = readchar;
-		    ptr[1] = 0;
-		    ptr++;
+		    if ((size_t)(ptr - ttyusbbuf) < (RPISERIALINPUTSIZE - 2)) {
+			ptr[0] = readchar;
+			ptr[1] = 0;
+			ptr++;
+		    } else {
+			ptr = ttyusbbuf;
+			ptr[0] = 0;
+		    }
 		    goto endserial;
 		}
 	    #endif
@@ -4162,6 +4190,10 @@ void IR_Serial_Handler() {
 	    while ((readchar >= '0') && (readchar <= '9')) {
 		new_pattern = 10 * new_pattern + (readchar - '0');
 		readchar = 0;
+#ifndef ARDUINOONPC
+                // avoid cutting stream in two due to micro delay from linux sender
+		if (!Serial.available()) delayMicroseconds(200);
+#endif
 		if (Serial.available()) readchar = Serial.read();
 	    }
             #ifdef WIFI
@@ -4176,8 +4208,6 @@ void IR_Serial_Handler() {
                 uint8_t octet4 = (ip_part & 0x000000FF) / 1;
 
                 if (new_pattern >= 0x100000000ULL) {
-                    // Clear the 3rd bit to revert back to 192.x.x.x
-                    octet1 &= ~0x20; 
                     IPAddress incoming_ip(octet1, octet2, octet3, octet4);
                     
                     bool known = false;
@@ -4213,7 +4243,7 @@ void IR_Serial_Handler() {
             #endif
 
             if (new_pattern && !startcmd) { 
-                Serial.printf("Ignoring pattern %d before receiving |St\r\n", readchar);
+                Serial.printf("Ignoring pattern %llu before receiving |St\r\n", (unsigned long long)new_pattern);
                 goto endserial; 
             }
 	    if (new_pattern > DEMO_LAST_IDX) new_pattern = 0;
@@ -4254,7 +4284,7 @@ void IR_Serial_Handler() {
 	    if (readchar == '\n') { goto endserial; }
 	    if (readchar == '\r') { goto endserial; }
 	    
-            if (readchar && !startcmd) { Serial.printf("Ignoring %c before receiving |St\r\n", readchar);  }
+            if (readchar && !startcmd) { Serial.printf("Ignoring %c before receiving |St\r\n", readchar); goto endserial; }
 	    else if (readchar == 'h') { help(); goto endserial; }
 	    else if (readchar == 'n') { Serial.println("Serial => next");	matrix_change(DEMO_NEXT); goto endserial; }
 	    else if (readchar == 'p') { Serial.println("Serial => previous");   matrix_change(DEMO_PREV); goto endserial; }
@@ -4871,7 +4901,7 @@ void IR_Serial_Handler() {
     }
 
     void Neopixel_Anim_Handler() {
-	if (millis() < waitmillis) return;
+	if ((int32_t)(millis() - waitmillis) < 0) return;
 
 	switch (STRIPDEMO) {
 	// Colors on DIY1-3
@@ -5064,11 +5094,15 @@ void actionProc(const char *pageName, const char *parameterName, int value, int 
 // opens a file and output one line at a time until empty
 bool PutFileLine(OmXmlWriter &w, const char *path) {
     static File file;
-    char c;
+    static String openPath;
 
     if (strcmp(path, "/favicon.ico") == 0) return 0;
 
+    if (file && openPath != path) {
+	file.close();
+    }
     if (! file) {
+	openPath = path;
 	Serial.print("Opening file for line by line read: ");
 	Serial.println(path);
 	if (! (file = FSO.open(path)
@@ -5088,20 +5122,26 @@ bool PutFileLine(OmXmlWriter &w, const char *path) {
 	return 0;
     }
 
-    while (1) {    
-	c = file.read();
-	if (c == '\n') break;
-	w.put(c);
-    };
+    while (file.available()) {    
+	int c = file.read();
+	if (c < 0 || c == '\n') break;
+	w.put((char)c);
+    }
     return 1;
 }
 
 void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
     if (strcmp(request.path, "/form") == 0) {
-	uint8_t k = (int)request.query.size();
+	size_t k = request.query.size();
 
-	for (int ix = 0; ix < k - 1; ix += 2)
-	    Serial.printf("FORM arg %d of %d: %s = %s\n", ix / 2, k/2, request.query[ix], request.query[ix + 1]);
+	if (k == 0) {
+	    WebPages->renderHttpResponseHeader("text/plain", 400);
+	    w.puts("Missing query parameters\n");
+	    return;
+	}
+
+	for (size_t ix = 0; ix + 1 < k; ix += 2)
+	    Serial.printf("FORM arg %d of %d: %s = %s\n", (int)(ix / 2), (int)(k / 2), request.query[ix], request.query[ix + 1]);
 
 	if (strcmp(request.query[0], "REBOOT") == 0) { 
 	    WebPages->renderHttpResponseHeader("text/html", 200);
@@ -5110,7 +5150,7 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 	    reboot();
 	}
 	
-	if (strcmp(request.query[0], "text") == 0) {
+	if (k >= 2 && strcmp(request.query[0], "text") == 0) {
 	    WebPages->renderHttpResponseHeader("text/plain", 200);
 	    DISPLAYTEXT = request.query[1];
 	    Serial.print("|T:");
@@ -5158,20 +5198,23 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 		int index, dmap;
 		index = atoi(request.query[ix]);
 		if (7 == sscanf(request.query[++ix], "%d %d %d %d %d %d %d\n", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap)) {
-		    // Serial.printf("0:%s, 1:%s\n", request.query[0], request.query[1]);
-		    w.putf("Got demo_list update for index %d: %d %d %d %d %d %d, mapped to %d<BR>\n", index, d32, d64, d96bm, d96, d192, &d192b, dmap);
-		    demo_mapping[index].mapping = dmap;
-		    demo_mapping[index].enabled[0] = d32;
-		    demo_mapping[index].enabled[1] = d64;
-		    demo_mapping[index].enabled[2] = d96bm;
-		    demo_mapping[index].enabled[3] = d96;
-		    demo_mapping[index].enabled[4] = d192;
-		    demo_mapping[index].enabled[5] = d192b;
-		    demo_mapping[dmap].reverse = index;
-		    
+		    if (index >= 0 && index < DEMO_ARRAY_SIZE && dmap >= 0 && dmap < DEMO_ARRAY_SIZE) {
+			// Serial.printf("0:%s, 1:%s\n", request.query[0], request.query[1]);
+			w.putf("Got demo_list update for index %d: %d %d %d %d %d %d, mapped to %d<BR>\n", index, d32, d64, d96bm, d96, d192, d192b, dmap);
+			demo_mapping[index].mapping = dmap;
+			demo_mapping[index].enabled[0] = d32;
+			demo_mapping[index].enabled[1] = d64;
+			demo_mapping[index].enabled[2] = d96bm;
+			demo_mapping[index].enabled[3] = d96;
+			demo_mapping[index].enabled[4] = d192;
+			demo_mapping[index].enabled[5] = d192b;
+			demo_mapping[dmap].reverse = index;
+		    } else {
+			w.putf("Out of range demo_list update: index=%d dmap=%d<BR>\n", index, dmap);
+		    }
 		} else { 
-		    w.putf("sscanf failed on %s\n", request.query[++ix]);
-		    Serial.printf("sscanf failed on %s\n", request.query[++ix]);
+		    w.putf("sscanf failed on %s\n", request.query[ix]);
+		    Serial.printf("sscanf failed on %s\n", request.query[ix]);
 		}
 		ix++;
 	    }
@@ -5185,7 +5228,7 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 	    return;
 	}
 
-	if (strcmp(request.query[1], "SAVE") == 0) {
+	if (k >= 2 && strcmp(request.query[1], "SAVE") == 0) {
 	    WebPages->renderHttpResponseHeader("text/html", 200);
 	    w.putf("<meta http-equiv=refresh content=\"4; URL=/Config\" />\n");
 	    write_config_index(w);
@@ -5199,10 +5242,10 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 	// rename looks like this:
 	// arg 0: /demo_map.txt_headers = /demo_map.txt_headers
 	if (request.query[0][0] == '/') {
-	    if (k>2 && strcmp(request.query[3], "delete") == 0) {
+	    if (k > 3 && strcmp(request.query[3], "delete") == 0) {
 		Serial.printf("Delete %s\n", request.query[0]);
 		FSO.remove(request.query[0]);
-	    } else {
+	    } else if (k >= 2) {
 		Serial.printf("Rename %s to %s\n", request.query[0], request.query[1]);
 		FSO.rename(request.query[0], request.query[1]);
 	    }
@@ -5212,8 +5255,8 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 	}
 
 	// else show arguments sent (for debugging)
-	for (int ix = 0; ix < k - 1; ix += 2)
-	    w.putf("arg %d: '%s' = '%s'<br>\n", ix / 2, request.query[ix], request.query[ix + 1]);
+	for (size_t ix = 0; ix + 1 < k; ix += 2)
+	    w.putf("arg %d: '%s' = '%s'<br>\n", (int)(ix / 2), request.query[ix], request.query[ix + 1]);
 	return;
     }
 
@@ -5274,7 +5317,10 @@ void rebuild_main_page_local() {
 	//Serial.print(" -> ");
 	//Serial.println(pos);
 
-	if (demo_list[demoidx(i)].menu_str != NULL) free(demo_list[demoidx(i)].menu_str);
+	if (demo_list[demoidx(i)].menu_str != NULL) {
+	    free(demo_list[demoidx(i)].menu_str);
+	    demo_list[demoidx(i)].menu_str = NULL;
+	}
 	if (!demo_list[demoidx(i)].func) continue;
 	// It may not be safe to use PSRAM with code called inside wifi callback
 	// actually it seems like it is now that PSRAM is turned off in SmartMatrix
@@ -5371,7 +5417,7 @@ void register_config_page() {
 	    w.putf("%s: <INPUT NAME=%s SIZE=10 VALUE=\"%s\"> ", 
 		   lineidx, lineidx, mapstr);
 	    if (demo_list[demoidx(targetidx)].name != NULL) {
-		w.putf(demo_list[demoidx(targetidx)].name);
+		w.puts(demo_list[demoidx(targetidx)].name);
 	    } else {
 		w.putf("undefined");
 	    }
@@ -5416,13 +5462,13 @@ void register_FS_page() {
 	    w.putf("<FORM METHOD=GET ACTION=/form>\n");
 	    w.putf("<INPUT NAME=\"%s\" VALUE=\"%s\">", file.name(), file.name());
 	    w.putf(" <A HREF=\"%s\">Size: %8d</A>", file.name(), file.size());
-	    w.putf("  del -> <INPUT TYPE=checkbox name=\"really delete\" VALUE=delete>\n", file.name());
+	    w.putf("  del -> <INPUT TYPE=checkbox name=\"really delete\" VALUE=delete>\n");
 	    // we can't use the value of that submit button because it's sent even if submit is not clicked
 	    w.putf("<INPUT TYPE=submit VALUE=delete\n>");
 	    w.putf("</FORM>\n");
-	    close(file);
+	    file.close();
 	}
-	close(dir);
+	dir.close();
     });
 }
 
@@ -5439,13 +5485,13 @@ void register_test_page() {
 	    w.putf("<FORM METHOD=GET ACTION=/form>\n");
 	    w.putf("<INPUT NAME=\"%s\" VALUE=\"%s\">", file.name(), file.name());
 	    w.putf(" <A HREF=\"%s\">Size: %8d</A>", file.name(), file.size());
-	    w.putf("  del -> <INPUT TYPE=checkbox name=\"really delete\" VALUE=delete>\n", file.name());
+	    w.putf("  del -> <INPUT TYPE=checkbox name=\"really delete\" VALUE=delete>\n");
 	    // we can't use the value of that submit button because it's sent even if submit is not clicked
 	    w.putf("<INPUT TYPE=submit VALUE=delete\n>");
 	    w.putf("</FORM>\n");
-	    close(file);
+	    file.close();
 	}
-	close(dir);
+	dir.close();
     });
 }
 
@@ -5531,6 +5577,11 @@ void read_config_index() {
             dmap = d192b;
             d192b = 0;
         }
+	if (index >= DEMO_ARRAY_SIZE || dmap < 0 || dmap >= DEMO_ARRAY_SIZE || demoidx(dmap) >= DEMO_ARRAY_SIZE) {
+	    Serial.print("Skipping out-of-range config line index=");
+	    Serial.print(index); Serial.print(" dmap="); Serial.println(dmap);
+	    continue;
+	}
 	// We use dmap, the original mapping defined in the config file
 	// it is only mapped to a real demo in demo_list[] at runtime
 	demo_mapping[index].mapping = dmap;
@@ -5607,13 +5658,13 @@ void read_config_index() {
 
 #ifdef WIFI
 // This code is ESP32 only since the web interface only runs on ESP32
-void write_config_index(OmXmlWriter w) {
+void write_config_index(OmXmlWriter &w) {
     uint16_t renameidx = 0;
     char pathname[] = "/demo_map.txt";
     char renamepathname[] = "/demo_map_00.txt";
 
-    // Yes, if you create 100 files, you will overflow the array
-    while (sprintf(renamepathname+10, "%02d.txt", renameidx)) {
+    while (renameidx < 100) {
+	snprintf(renamepathname+10, sizeof(renamepathname)-10, "%02d.txt", renameidx);
 	if (FSO.exists(renamepathname)) {
 	    Serial.printf("Cannot rename %s to %s, already exists\r\n", pathname, renamepathname);
 	    w.putf("Cannot rename %s to %s, already exists<BR>\n", pathname, renamepathname);
@@ -5622,9 +5673,11 @@ void write_config_index(OmXmlWriter w) {
 	}
 	break;
     }
-    Serial.printf("Renaming existing %s to %s\r\n", pathname, renamepathname);
-    w.putf("Renaming existing %s to %s<BR>\n", pathname, renamepathname);
-    if (!FSO.rename(pathname, renamepathname)) Serial.printf("Can't rename %s to %s\r\n", pathname, renamepathname);
+    if (renameidx < 100) {
+	Serial.printf("Renaming existing %s to %s\r\n", pathname, renamepathname);
+	w.putf("Renaming existing %s to %s<BR>\n", pathname, renamepathname);
+	if (!FSO.rename(pathname, renamepathname)) Serial.printf("Can't rename %s to %s\r\n", pathname, renamepathname);
+    }
 
     // See https://github.com/espressif/arduino-esp32/blob/master/libraries/FFat/examples/FFat_Test/FFat_Test.ino
     // file is a Stream, https://www.arduino.cc/reference/en/language/functions/communication/stream/
@@ -5634,6 +5687,7 @@ void write_config_index(OmXmlWriter w) {
     if (! (file = FSO.open(pathname, FILE_WRITE)) ) {
 	Serial.println("Error creating demo_map.txt");
 	w.putf("Error creating demo_map.txt, go to FS tab and restore the previous file<BR>");
+	return;
     }
 
     file.print("# last number is ignored by code but used for sorting\n");
@@ -6063,7 +6117,9 @@ void setup() {
       // Allow web server to run, create/save rename files to make sure demos exist
       Serial.println("No demos, cannot proceed. Starting web server to fix if possible, reboot when fixed");
       #ifdef WIFI
-      while (1) WebServer->tick();
+      while (1) { wifi_loop(); delay(10); }
+      #elif defined(ARDUINOONPC)
+      die("No demos enabled");
       #endif
     }
 
@@ -6127,6 +6183,7 @@ void setup() {
     Serial.println("vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv");
     Serial.println("          SETUP DONE...                   ");
 #ifdef ESP32
+    // this should be fixed/set by build_opt.h, without needing to patch the core source anymore
     #if ARDUINO > 10811
         Serial.printf("Arduino Stack was set to %d bytes\r\n", getArduinoLoopTaskStackSize());
         if (getArduinoLoopTaskStackSize() < 9000) Serial.println(">>>> NOT ENOUGH STACK, fix cores/esp32/main.cpp to have '#define ARDUINO_LOOP_STACK_SIZE 16384' or make sure source tree has build_opt.h with '-DARDUINO_LOOP_STACK_SIZE=16384' <<<");
