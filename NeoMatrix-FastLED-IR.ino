@@ -5246,8 +5246,9 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 		Serial.printf("Delete %s\n", request.query[0]);
 		FSO.remove(request.query[0]);
 	    } else if (k >= 2) {
-		Serial.printf("Rename %s to %s\n", request.query[0], request.query[1]);
-		FSO.rename(request.query[0], request.query[1]);
+		String newname = (request.query[1][0] == '/') ? String(request.query[1]) : (String("/") + request.query[1]);
+		Serial.printf("Rename %s to %s\n", request.query[0], newname.c_str());
+		FSO.rename(request.query[0], newname.c_str());
 	    }
 	    WebPages->renderHttpResponseHeader("text/html", 200);
 	    w.puts("<meta http-equiv=refresh content=\"0; URL=/FS\" />\n");
@@ -5459,9 +5460,11 @@ void register_FS_page() {
 	File dir = FSO.open("/");
 	while (File file = dir.openNextFile()) {
 	    if (file.isDirectory()) continue;
+	    const char *fname = file.name();
+	    const char *slash = (fname[0] == '/') ? "" : "/";
 	    w.putf("<FORM METHOD=GET ACTION=/form>\n");
-	    w.putf("<INPUT NAME=\"%s\" VALUE=\"%s\">", file.name(), file.name());
-	    w.putf(" <A HREF=\"%s\">Size: %8d</A>", file.name(), file.size());
+	    w.putf("<INPUT NAME=\"%s%s\" VALUE=\"%s%s\">", slash, fname, slash, fname);
+	    w.putf(" <A HREF=\"%s%s\">Size: %8d</A>", slash, fname, file.size());
 	    w.putf("  del -> <INPUT TYPE=checkbox name=\"really delete\" VALUE=delete>\n");
 	    // we can't use the value of that submit button because it's sent even if submit is not clicked
 	    w.putf("<INPUT TYPE=submit VALUE=delete\n>");
@@ -5471,30 +5474,6 @@ void register_FS_page() {
 	dir.close();
     });
 }
-
-// test, unused
-void register_test_page() {
-    WebPages->beginPage("Text");
-
-    // This lamba function is re-run every time /Text is called
-    WebPages->addHtml([] (OmXmlWriter & w, int ref1, void *ref2)
-    {
-	File dir = FSO.open("/");
-	while (File file = dir.openNextFile()) {
-	    if (file.isDirectory()) continue;
-	    w.putf("<FORM METHOD=GET ACTION=/form>\n");
-	    w.putf("<INPUT NAME=\"%s\" VALUE=\"%s\">", file.name(), file.name());
-	    w.putf(" <A HREF=\"%s\">Size: %8d</A>", file.name(), file.size());
-	    w.putf("  del -> <INPUT TYPE=checkbox name=\"really delete\" VALUE=delete>\n");
-	    // we can't use the value of that submit button because it's sent even if submit is not clicked
-	    w.putf("<INPUT TYPE=submit VALUE=delete\n>");
-	    w.putf("</FORM>\n");
-	    file.close();
-	}
-	dir.close();
-    });
-}
-
 
 void setup_html() {
     // Default WebPages is setup in wifi_setup, we then add sub-pages
