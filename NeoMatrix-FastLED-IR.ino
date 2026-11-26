@@ -6,17 +6,8 @@
 
 // This code used to be controlled with an IR remote before Wifi was added later (Wifi takes
 // a lot of RAM and eventually did not fit on ESP32 without PSRAM if SmartMatrix was used)
-// As of 2026, no idea if the IR code still works, although it should. Original comment below:
-// Neopixel + IR is hard because the neopixel libs disable interrups while IR is trying to
-// receive, and bad things happen :(
-// https://github.com/z3t0/Arduino-IRremote/issues/314
-// leds.show takes 1 to 3ms during which IR cannot run and codes get dropped, but it's more
-// a problem if you constantly update for pixel animations and in that case the IR ISR gets
-// almost no chance to run.
-// The FastLED library is super since it re-enables interrupts mid update
-// on chips that are capable of it. This allows IR + Neopixel to work on Teensy v3.1 and most
-// other 32bit CPUs.
-
+// I never tried ESP32-HUB75-MatrixPanel-DMA to run a neomatrix display, it should work better
+// than smartmatrix, faster and with less RAM.
 // Used to compile on ESP8266 WeMos D1 R2 & mini with IR (obsolete)
 // Now build with ESP32-dev, or ArduinoOnPC for linux
 // More recently Waveshare ESP32-S3-Zero for smaller chip with built in neopixel
@@ -522,7 +513,6 @@ void help() {
 
 // Convert a BGR 4/4/4 bitmap to RGB 5/6/5 used by Adafruit_GFX
 void fixdrawRGBBitmap(int16_t x, int16_t y, const uint16_t *bitmap, int16_t w, int16_t h) {
-    // work around "a15 cannot be used in asm here" compiler bug when using an array on ESP8266
     static uint16_t *RGB_bmp_fixed = (uint16_t *) mallocordie("RGB_bmp_fixed", w*h*2, false);
     for (uint16_t pixel=0; pixel<w*h; pixel++) {
 	uint8_t r,g,b;
@@ -851,7 +841,7 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
     if (--delayframe) {
 	// reset how long a frame is shown before we switch to the next one
 	// Serial.println("delayed frame");
-	//delay(MX_UPD_TIME); Aiko emulates this delay for us
+	//delay(MX_UPD_TIME) // not needed anymore, handled by loop event
 	return repeat;
     }
     delayframe = max((speed / 10) - faster , 1);
@@ -1449,7 +1439,7 @@ uint8_t squares(uint32_t reverse) {
 	// reset how long a frame is shown before we switch to the next one
 	//Serial.print("delayed frame ");
 	//Serial.println(delayframe);
-	//delay(MX_UPD_TIME); Aiko emulates this delay for us
+	//delay(MX_UPD_TIME) // not needed anymore, handled by loop event
 	return repeat;
     }
     delayframe = sqdelay;
@@ -1614,7 +1604,7 @@ uint8_t scrollText(const char str[], uint8_t len) {
 
     if (--delayframe) {
 	// reset how long a frame is shown before we switch to the next one
-	//delay(MX_UPD_TIME); Aiko emulates this delay for us
+	//delay(MX_UPD_TIME) // not needed anymore, handled by loop event
 	return repeat;
     }
     delayframe = stdelay;
@@ -1683,7 +1673,7 @@ uint8_t DoublescrollText(uint32_t choice) {
 
     if (--delayframe) {
 	// reset how long a frame is shown before we switch to the next one
-	//delay(MX_UPD_TIME); Aiko emulates this delay for us
+	//delay(MX_UPD_TIME) // not needed anymore, handled by loop event
 	return repeat;
     }
     delayframe = stdelay;
@@ -1861,7 +1851,20 @@ uint8_t GifAnim(uint32_t idx) {
     // force the last index to detect too many initializers
     // ESP32: ~8.0 KB Flash (.rodata), 0 B DRAM (515 * 16 B, plus path string literals in Flash)
     static const Animgif animgif[515] = {
-	#if mheight <= 96
+	#if mheight <= 32
+/* 000 */   {"/gifs/32anim_photon.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/32anim_flower.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/32anim_balls.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/32anim_dance.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/circles_swap.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/concentric_circles.gif",		10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/corkscrew.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/cubeconstruct.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/cubeslide.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/runningedgehog.gif",		10, -4, 0, 10, 10, 0, 0 },
+/* 010 */   {"/gifs/triangles_in.gif",			10, -4, 0, 10, 10, 0, 0 },
+	    {"/gifs/wifi.gif",				10, -4, 0, 10, 10, 0, 0 },
+	#elif mheight <= 96
 /* 000 */   { ROOT  "215_fallingcube.gif",		15, 0, 0, 10, YMUL, 0, 0 }, // 120
 	    { ROOT  "257_colormesh_wave.gif",		20, 0, 0, 10, YMUL, 0, 0 }, 
 	    { ROOT  "271_mj.gif",			15,-14,3, 15, YMUL, 0, 0 },
@@ -1885,8 +1888,10 @@ uint8_t GifAnim(uint32_t idx) {
 /* 009 */   { ROOT  "z_feM_MJ_moonwalk_spin.gif",	10,-12,0, 10,   12, 0, 0 },
 	#endif
 
+#if mheight > 32
 /* 010 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
 /* 011 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
+#endif
 /* 012 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
 /* 013 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
 /* 014 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
@@ -2513,7 +2518,7 @@ uint8_t GifAnim(uint32_t idx) {
     // sav_loop may or may not run show() depending on whether
     // it's time to decode the next frame. If it did not, wait here to
     // add the matrix_show() delay that is expected by the caller
-    // Not needed anymore with Aiko, it handles calling frequency
+    // Not needed anymore, loop() handles calling frequency
     //bool savl = sav_loop();
     //if (savl) { delay(MX_UPD_TIME); };
 
@@ -2650,7 +2655,7 @@ uint8_t demoreel100(uint32_t demo) {
         // reset how long a frame is shown before we switch to the next one
         //Serial.print("delayed frame ");
         //Serial.println(delayframe);
-        //delay(MX_UPD_TIME); Aiko emulates this delay for us
+        //delay(MX_UPD_TIME) // not needed anymore, handled by loop event
         return repeat;
     }
     delayframe = demoreeldelay;
@@ -2779,7 +2784,7 @@ uint8_t call_rain(uint32_t which) {
 	// reset how long a frame is shown before we switch to the next one
 	//Serial.print("delayed frame ");
 	//Serial.println(delayframe);
-	//delay(MX_UPD_TIME); Aiko emulates this delay for us
+	//delay(MX_UPD_TIME) // not needed anymore, handled by loop event
 	return 1;
     }
     delayframe = raindelay;
@@ -2809,7 +2814,7 @@ uint8_t call_pacman(uint32_t unused) {
 	// reset how long a frame is shown before we switch to the next one
 	//Serial.print("delayed frame ");
 	//Serial.println(delayframe);
-	//delay(MX_UPD_TIME); Aiko emulates this delay for us
+	//delay(MX_UPD_TIME) // not needed anymore, handled by loop event
 	return 1;
     }
     delayframe = pacmandelay;
@@ -2927,7 +2932,7 @@ uint8_t tmed(uint32_t demo) {
     }
 
     if (--delayframe) {
-	//delay(MX_UPD_TIME); Aiko emulates this delay for us
+	//delay(MX_UPD_TIME) // not needed anymore, handled by loop event
 	return 2;
     }
     delayframe = dfinit;
@@ -3196,7 +3201,7 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 012 */ { "", NULL, -1 },
 /* 013 */ { "", NULL, -1 },
 /* 014 */ { "", NULL, -1 },
-/* 015 */ { "", NULL, -1 },
+/* 015 */ { "DoubleScroll Safety 3rd", DoublescrollText, 1 }, 
 /* 016 */ { "Bounce Smiley", panOrBounceBitmap, 1 },  // currently only 24x32
 /* 017 */ { "Fireworks", call_fireworks, -1 },
 /* 018 */ { "TwinkleFox", call_twinklefox, -1 },
@@ -3209,7 +3214,7 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 025 */ { "Pac Man", call_pacman, -1 },		// currently only designed for 24x32
 /* 026 */ { "Plasma", plasma, -1 },
 /* 027 */ { "Fire", call_fire, -1 },
-/* 028 */ { "Safety Third", DoublescrollText, 2 },    // adjusts
+/* 028 */ { "DoubleScroll <3 LEDs", DoublescrollText, 2 },    // 
 /* 029 */ { "ScrollBigtext", scrollBigtext, -1 },     // code of scrolling code
 /* 030 */ { "Aurora Attract", aurora,  0 },
 /* 031 */ { "Aurora Bounce", aurora,  1 },
@@ -3948,14 +3953,22 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
         #endif
 
         // So we print a 2nd time.
-        Serial.println();
+        Serial.println("Second direct mapped in case first got lost");
 	Serial.flush();
+        // and this one still gets lost on the master, at times.
 	Serial.printf("|D:%3d\r\n", MATRIX_DEMO);
 	Serial.flush();
 
         #ifdef WIFI
         // We changed the current demo, update the selection in the big dropdown
         rebuild_main_page();
+
+        // So we print a 3rd time
+        Serial.println("Third direct mapped in case first got lost");
+	Serial.flush();
+        // and this one still gets lost on the master, at times.
+	Serial.printf("|D:%3d\r\n", MATRIX_DEMO);
+	Serial.flush();
         #endif
     #endif
 
@@ -4274,6 +4287,7 @@ void handle_rpi_serial_cmd() {
 #endif
 
 void Serial_Handler() {
+    // needs 64bits for slave IPs sent as patterns and that are 33 bits
     uint64_t new_pattern = 0;
     char readchar = 0;
     static bool remotesend = false;
@@ -4348,47 +4362,8 @@ void Serial_Handler() {
             #ifdef WIFI
             // ignore ESP> [146477][D][NetworkClient.cpp
             // IP has at least 4 bytes
-            if (new_pattern > 16777216) {
-                // this is sent by rPi_send_IP_to_ESP32 or send_slave_ip_to_master
-                uint32_t ip_part = (uint32_t)(new_pattern & 0xFFFFFFFF);
-                uint8_t octet1 = (ip_part & 0xFF000000) / 0x1000000;
-                uint8_t octet2 = (ip_part & 0x00FF0000) / 0x10000;
-                uint8_t octet3 = (ip_part & 0x0000FF00) / 0x100;
-                uint8_t octet4 = (ip_part & 0x000000FF) / 1;
-
-                if (new_pattern >= 0x100000000ULL) {
-                    IPAddress incoming_ip(octet1, octet2, octet3, octet4);
-                    
-                    bool known = false;
-                    for (uint8_t i = 0; i < slave_ip_count; i++) {
-                        if (Slave_IPs[i] == incoming_ip) {
-                            known = true;
-                            break;
-                        }
-                    }
-                    
-                    if (!known) {
-                        if (slave_ip_count < MAX_SLAVES) {
-                            Slave_IPs[slave_ip_count++] = incoming_ip;
-                        } else {
-                            // Shift array left to enforce FIFO limit, dropping oldest IP
-                            for (uint8_t i = 1; i < MAX_SLAVES; i++) {
-                                Slave_IPs[i - 1] = Slave_IPs[i];
-                            }
-                            Slave_IPs[MAX_SLAVES - 1] = incoming_ip;
-                        }
-                        Serial.print(">>>>>>>>>>>>>>>> ESP32 Master received and stored new Slave IP: ");
-                        Serial.println(incoming_ip.toString().c_str());
-                    }
-
-                } else {
-                    // If the bit isn't set, it's the standard rPi IP
-                    RPI_IP = IPAddress(octet1, octet2, octet3, octet4);
-                    Serial.print("ESP32 received Rpi IP: ");
-                    Serial.println(RPI_IP.toString().c_str());
-                }
-                goto endserial; 
-            }
+            // gathers slave IPs and rPi IP
+            if (parse_new_IP(new_pattern)) goto endserial; 
             #endif
 
             if (new_pattern && !startcmd) { 
@@ -4778,7 +4753,7 @@ void Serial_Handler() {
 void actionProc(const char *pageName, const char *parameterName, int value, int ref1, void *ref2) {
     static int actionCount = 0;
     actionCount++;
-    Serial.printf("%4d %s.%s value=0x%08x/%dslider 2 ref1=%d\n", actionCount, pageName, parameterName, value, value, ref1);
+    Serial.printf("%4d %s.%s value=0x%08x/%d ref1=%d\n", actionCount, pageName, parameterName, value, value, ref1);
 
     switch (ref1) {
     case HTML_BUTPREV:
@@ -5065,6 +5040,7 @@ void rebuild_main_page_local() {
         // We assume smaller panelconfs are ESP32 only, so no RPI connected
         if (PANELCONFNUM >= 4) {
             w.puts("RPI IP: ");
+            // RPI_IP is defined and set in wifi_serial_ota.h:parse_new_IP
             w.puts(RPI_IP.toString().c_str());
             w.puts("<BR>\n");
         }
@@ -5508,8 +5484,8 @@ void loop() {
     // Do not put loop code after the code block below as it can return in the middle.
 
     // Ok, magic happens here. This code supports running on 2 devices at the same time
-    // Device #1 is ESP32 or teensy or similar, and handles the IR and the neopixels
-    // Dev1 receives commands via IR and its web server.
+    // Device #1 is ESP32 or teensy or similar, and handles wifiand the neopixels
+    // Dev1 receives commands via its web server.
     // Dev1 in turn outputs some special codes on serial like '|D: 76' to say 'demo 76'
     // Dev2 is a rPi which has every single IO pin used to drive 3 panels in parallel.
     // It however can receive serial via its USB ports (FTDI). It reads those '|D: 76'
