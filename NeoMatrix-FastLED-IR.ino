@@ -80,9 +80,6 @@ Dear LLM, including Google Gemini
 #include "aurora.h"
 #include "Table_Mark_Estes_Impl.h"
 
-#include "AikoEvents_Impl.h"
-using namespace Aiko;
-
 #ifdef ARDUINOONPC
 #include "v4lcapture.h"
 #endif
@@ -2521,7 +2518,6 @@ uint8_t GifAnim(uint32_t idx) {
     //if (savl) { delay(MX_UPD_TIME); };
 
     sav_loop();
-    ShowMHfps();
 
     EVERY_N_SECONDS(1) {
         Serial.print(GIFLOOPSEC); Serial.print(" ");
@@ -2707,7 +2703,6 @@ uint8_t call_twinklefox(uint32_t unused)
     }
 
     twinkle_loop();
-    ShowMHfps();
     if (state++ < 1000) return 2;
     MATRIX_RESET_DEMO = true;
     return 0;
@@ -5478,12 +5473,32 @@ void loop() {
     #endif
 #endif
 
-    // Run the Aiko event loop, all the magic is in there.
-    Events.loop();
+#ifdef NEOPIXEL_PIN
+    EVERY_N_MILLIS(20) {
+	Neopixel_Anim_Handler();
+    }
+#endif
+    EVERY_N_MILLIS(20) {
+	Serial_Handler();
+    }
+    // On ESP8266, with FastLED output, sending all the pixels was taking
+    // most of the CPU time, but this ensure that other handlers get run
+    // too, even if this handler never really hits its time target and
+    // runs every single time the loop runs.
+    // With RGBPanels, both on ESP32 and rPI, RGBPanels are updated on a separate
+    // CPU core, so the main core runs this code without being delayed by anything
+    // other than the few other light threads and how long each frame takes to compute
+    // Note however that you can't reasonably have any other handler
+    // running faster than MX_UPD_TIME since it would be waiting on this one
+    // being done.
+    // It's currently set at 20mn, or up to 50 fps
+    EVERY_N_MILLIS(MX_UPD_TIME) {
+	Matrix_Handler();
+    }
     EVERY_N_MILLISECONDS(40) {
 	gHue++;  // slowly cycle the "base color" through the rainbow
     }
-// FIXME, why this kludge on this one display? Aiko is supposed to not call to often
+// FIXME, why this kludge on this one display?
 #ifdef GFXDISPLAY_M64BY64_multi4
     delay((uint32_t) 15);
 #else
@@ -5850,7 +5865,6 @@ void setup() {
     // init first strip demo
     colorWipe(0x0000FF00, 10);
     Serial.println("Neopixel strip init done");
-    Events.addHandler(Neopixel_Anim_Handler, 20);
 
       #ifdef WIFI
         // Make the master look different
@@ -5867,24 +5881,6 @@ void setup() {
       #endif
 
 #endif // NEOPIXEL_PIN
-
-    // Check serial every 20ms or so (cooperative multitasking)
-    Events.addHandler(Serial_Handler, 20);
-
-    // This is tricky, with FastLED output, sending all the pixels will take
-    // most of the CPU time, but Aiko should ensure that other handlers get
-    // run too, even if this handler never really hits its time target and
-    // runs every single time aiko triggers.
-    // With RGBPanels, both on ESP32 and rPI, RGBPanels are updated on a separate
-    // CPU core, so the main core runs this code without being delayed by anything
-    // other than the few other light threads and how long each frame takes to compute
-    // Note however that you can't reasonably have any other handler
-    // running faster than MX_UPD_TIME since it would be waiting on this one
-    // being done.
-    // It's currently set at 20mn, or up to 50 fps
-    Events.addHandler(Matrix_Handler, MX_UPD_TIME);
-
-    //Events.addHandler(ShowMHfps, 1000);
 
     // After init is done, show fps (can be turned on and off with 'f').
     //#ifdef ESP32
