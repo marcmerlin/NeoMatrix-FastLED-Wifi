@@ -1,4 +1,4 @@
-NeoMatrix-FastLED-Wifi
+NeoMatrix-FastLED-Wifi (formerly NeoMatrix-FastLED-IR)
 ======================
 This is a combined example code that does neopixel animations _while_ listening for IR commands (given a capable enough chip)
 and while animating a neopixel matrix.
