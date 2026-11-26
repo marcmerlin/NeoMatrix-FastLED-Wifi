@@ -30,7 +30,7 @@
 /* 
 How do ESP32 and Rpi communicate? 
 - They both start independently
-- IR_Serial_Handler ignores all input on ESP32 until it sees | it even does this
+- Serial_Handler ignores all input on ESP32 until it sees | it even does this
   Serial.println("Send '|' to enable serial commands");
   if (readchar == '|' && !startcmd) {
       Serial.println("Got remote serial start, now accepting serial commands");
@@ -121,11 +121,7 @@ void MS_Print() {
 #define DEMO_TEXT_FIRST DEMO_TEXT_THANKYOU
 #define DEMO_TEXT_LAST DEMO_TEXT_INPUT
 
-#ifdef ESP8266
-#define DEMO_ARRAY_SIZE 120
-#else
 #define DEMO_ARRAY_SIZE 635
-#endif
 
 // this is for ESP32 to know it's being controlled by rPi (ignored on rPi)
 bool RpiRemote = false;
@@ -147,7 +143,7 @@ bool MATRIX_RESET_DEMO = true;
 #define CONFIGURATIONS 6
 // PANELCONFNUM is set in nfldefine
 const char *panelconfnames[CONFIGURATIONS] = {
-    "Neopixel Shirt 24x32 ESP8266",
+    "Neopixel Shirt 24x32",
     "Burning Man Neopixel Panel 64x64 ESP32",
     "Fence 350x12",
     "SmartMatrix Shirt Dance 64x96 ESP32",
@@ -184,7 +180,7 @@ typedef struct mapping_entry_ {
     uint16_t reverse;
 } Mapping_Entry;
 
-// ESP32: ~6.2 KB DRAM, 0 B Flash (635 * 10 B; ESP8266: 120 * 10 B = ~1.2 KB DRAM)
+// ESP32: ~6.2 KB DRAM, 0 B Flash (635 * 10 B)
 Mapping_Entry demo_mapping[DEMO_ARRAY_SIZE];
 
 
@@ -236,36 +232,6 @@ uint16_t GIFLOOPSEC;
 uint32_t waitmillis = 0;
 
 //----------------------------------------------------------------------------
-
-// This file contains codes I captured and mapped myself
-// using IRremote's examples/IRrecvDemo
-#include "IRcodes.h"
-
-// WARNING: Google says this is not safe to do at global space because
-// it starts an RMT Interrupt Handler. 
-// Enabling hardware interrupts inside a global constructor is "illegal" in
-// embedded programming because the OS (FreeRTOS) isn't fully running yet, and
-// safety structures aren't ready.
-// 
-#ifdef IR_RECV_PIN
-    #ifdef ESP8266
-    #include <IRremoteESP8266.h>
-    #else
-	#ifdef ESP32RMTIR
-	#include <IRRecv.h> // https://github.com/lbernstone/IR32.git
-	#else
-	#include <IRremote.h>
-	#endif
-    #endif
-
-    #ifndef ESP32RMTIR
-    IRrecv irrecv(IR_RECV_PIN);
-    #else
-    IRRecv irrecv;
-    #endif
-#endif
-
-uint32_t last_change = millis();
 
 typedef enum {
     f_nothing = 0,
@@ -594,34 +560,7 @@ void ShowMHfps() {
 
 void matrix_show() {
     ShowMHfps();
-#ifdef FASTLED_NEOMATRIX
-    #ifdef ESP8266
-    // Disable watchdog interrupt so that it does not trigger in the middle of
-    // updates. and break timing of pixels, causing random corruption on interval
-    // https://github.com/esp8266/Arduino/issues/34
-    // Note that with https://github.com/FastLED/FastLED/pull/596 interrupts, even
-    // in parallel mode, should not affect output. That said, reducing their amount
-    // is still good.
-    // Well, that sure didn't work, it actually made things worse in a demo during
-    // fade, so I'm turning it off again.
-	//ESP.wdtDisable();
-    #endif
-    #ifdef NEOPIXEL_PIN
-	#ifdef ESP8266
-	    FastLED[1].showLeds(matrix_brightness);
-	#else
-	    matrix->show();
-	    //FastLED[1].showLeds(matrix_brightness);
-	#endif
-    #else
-	matrix->show();
-    #endif
-    #ifdef ESP8266
-	//ESP.wdtEnable(1000);
-    #endif
-#else
     matrix->show();
-#endif
 }
 
 // Input a value 0 to 255 to get a color value.
@@ -1924,30 +1863,6 @@ uint8_t GifAnim(uint32_t idx) {
 
     // force the last index to detect too many initializers
     // ESP32: ~8.0 KB Flash (.rodata), 0 B DRAM (515 * 16 B, plus path string literals in Flash)
-    #ifdef ESP8266
-    // Less memory, so we have a smaller array
-    static const Animgif animgif[20] = {
-/* 000 */   {"/gifs/32anim_photon.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/32anim_flower.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/32anim_balls.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/32anim_dance.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/circles_swap.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/concentric_circles.gif",		10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/corkscrew.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/cubeconstruct.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/cubeslide.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/runningedgehog.gif",		10, -4, 0, 10, 10, 0, 0 },
-/* 010 */   {"/gifs/triangles_in.gif",			10, -4, 0, 10, 10, 0, 0 },
-	    {"/gifs/wifi.gif",				10, -4, 0, 10, 10, 0, 0 },
-/* 012 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-/* 013 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-/* 014 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-/* 015 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-/* 016 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-/* 017 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-/* 018 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-/* 019 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-    #else
     static const Animgif animgif[515] = {
 	#if mheight <= 96
 /* 000 */   { ROOT  "215_fallingcube.gif",		15, 0, 0, 10, YMUL, 0, 0 }, // 120
@@ -2510,7 +2425,6 @@ uint8_t GifAnim(uint32_t idx) {
 /* 513 */   { ROOT  "DJ_Yoji_Biomehanika.gif",	10, 0,  0, 10, 10,128,178 },
 // Leave Superstrings as last (enabled in demo_map.txt so DEMO_LAST_IDX covers all DJs)
 /* 514 */   { ROOT  "DJ_Superstrings.gif"     ,         10, 6,  9, 10, 10,148,210 },
-    #endif // ESP8266
         };
 
     //
@@ -3258,7 +3172,7 @@ uint8_t white_test(uint32_t unused) {
 
 // demo_map.txt uses direct 1:1 demo_list[] slot numbers (no runtime offsets):
 //   000..099: Generated demos (all configs)
-//   100..119: 24x32-only GIFs (PC 0, ESP8266 DEMO_ARRAY_SIZE = 120)
+//   100..119: 24x32-only GIFs (PC 0)
 //   120..149: Shared >32h animated GIFs (PC 1..5)
 //   150..179: Shared >32h static/scrolling GIFs (PC 1..5)
 //   180..239: 64x64 / 350x12 / 64x96-only GIFs (PC 1..3)
@@ -3270,7 +3184,7 @@ uint16_t demoidx(uint16_t idx) {
     return (idx < DEMO_ARRAY_SIZE) ? idx : 0;
 }
 
-// ESP32: ~7.4 KB Flash (.rodata), 0 B DRAM (635 * 12 B; ESP8266: 120 * 12 B = ~1.4 KB Flash)
+// ESP32: ~7.4 KB Flash (.rodata), 0 B DRAM (635 * 12 B)
 const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 000 */ { "NULL Demo", NULL, -1 },
 /* 001 */ { "Squares In",  squares, 0 },
@@ -3396,10 +3310,6 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 117 */ { "", NULL, -1 },
 /* 118 */ { "", NULL, -1 },
 /* 119 */ { "", NULL, -1 },
-// Since ESP8266 has less memory and fewer GIFS, let's set DEMO_ARRAY_SIZE
-// to 120 on that platform
-#ifndef ESP8266
-// ESP32 and rPi continue below
 // mheight > 32, shared animated gifs (PC 1..5)
 // It is ok to map them to different filenames depending on the
 // backend as long as they are the same demo
@@ -3930,7 +3840,6 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 // Last, do not move/resort (enabled in demo_map.txt so DEMO_LAST_IDX covers all DJs)
 /* 634 */ { "GIF Superstrings",       GifAnim, 514 }, // on for earlier demos to work
     // If you add elements past 634, please update DEMO_ARRAY_SIZE
-#endif // !ESP8266
 };
 
 void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
@@ -4122,18 +4031,7 @@ void Matrix_Handler() {
 
 #ifdef NEOPIXEL_PIN
 void leds_show() {
-#ifndef FASTLED_NEOMATRIX
     FastLED.show();
-#else
-    #ifdef ESP8266
-    FastLED[0].showLeds(led_brightness);
-    #else
-    FastLED.show();
-    // testing independent brightness works if I2S is turned off
-    // however it causes bad flashing, so we can't use this.
-    //FastLED[0].showLeds(255);
-    #endif
-#endif
 }
 void leds_setcolor(uint16_t i, uint32_t c) {
     leds[i] = c;
@@ -4238,65 +4136,13 @@ void change_speed(int8_t change, bool absolute=false) {
 #endif
 }
 
-bool is_change(bool force=false) {
-    uint32_t newmil = millis();
-    // Any change after next button acts as a pattern change for 5 seconds
-    // (actually more than 5 secs because millis stops during panel refresh)
-    if (newmil - last_change < 5000) {
-	last_change = newmil;
-	return 1;
-    }
-    if (force) return 0;
-#ifdef NEOPIXEL_PIN
-    return 0;
-#else
-    // When not running neopixel strip, all keys have direct action without requiring
-    // pressing next pattern first
-    return 1;
-#endif
-}
-
-// Allow checking for a pause command, p over serial or power over IR
-uint8_t check_startup_IR_serial() {
+// Allow checking for a startup pause command ('p' or 'w') over serial
+uint8_t check_startup_serial() {
     char readchar;
 
     if (Serial.available()) readchar = Serial.read(); else readchar = 0;
     if (readchar == 'p') { Serial.println("Got serial 'p'"); return 1; }
     if (readchar == 'w') { Serial.println("Got serial 'w'"); return 2; }
-
-#ifdef IR_RECV_PIN
-    uint32_t result = 0;
-
-    #ifndef ESP32RMTIR
-	decode_results IR_result;
-	if (irrecv.decode(&IR_result)) {
-	    irrecv.resume(); // Receive the next value
-	    result = IR_result.value;
-    #else
-	char* rcvGroup = NULL;
-	if (irrecv.available()) {
-	    result = irrecv.read(rcvGroup);
-    #endif
-	switch (result) {
-	case IR_RGBZONE_POWER2:
-	    Serial.println("CheckIS Got IR: Power2");
-	case IR_RGBZONE_POWER:
-	    return 1;
-
-	case IR_JUNK:
-	    return 0;
-
-	default:
-	    Serial.print("CheckIS Got unknown IR value: ");
-	#ifdef ESP32RMTIR
-	    Serial.print(rcvGroup);
-	    Serial.print(" / ");
-	#endif
-	    Serial.println(result, HEX);
-	    return 0;
-	}
-    }
-#endif
     return 0;
 }
 
@@ -4432,7 +4278,7 @@ void handle_rpi_serial_cmd() {
 }
 #endif
 
-void IR_Serial_Handler() {
+void Serial_Handler() {
     uint64_t new_pattern = 0;
     char readchar = 0;
     static bool remotesend = false;
@@ -4655,368 +4501,7 @@ void IR_Serial_Handler() {
     }
 
     endserial:
-
-    // allow working on hardware that doens't have IR. In that case, we use serial only and avoid
-    // compiling the IR code that won't build.
-#ifdef IR_RECV_PIN
-    uint32_t result;
-
-#ifndef ESP32RMTIR
-    decode_results IR_result;
-    if (irrecv.decode(&IR_result)) 
-#else
-    char* rcvGroup = NULL;
-    if (irrecv.available())
-#endif
-				    {
-#ifndef ESP32RMTIR
-	irrecv.resume(); // Receive the next value
-	result = IR_result.value;
-#else
-	result = irrecv.read(rcvGroup);
-#endif
-	switch (result) {
-	case IR_RGBZONE_BRIGHT:
-	case IR_RGBZONE_BRIGHT2:
-	    if (is_change(true)) { Serial.println("Got IR: Bright, Only show best demos"); changeBestOf(1); return; }
-	    change_brightness(+1);
-	    Serial.println("Got IR: Bright");
-	    return;
-
-	case IR_RGBZONE_DIM:
-	case IR_RGBZONE_DIM2:
-	    if (is_change(true)) {
-		Serial.println("Got IR: Dim, show all demos again and Hang on this demo");
-		MATRIX_LOOP = 9999;
-		changeBestOf(0);
-		return;
-	    }
-
-	    change_brightness(-1);
-	    Serial.println("Got IR: Dim");
-	    return;
-
-	case IR_RGBZONE_NEXT2:
-	    Serial.println("Got IR: Next2");
-	case IR_RGBZONE_NEXT:
-	    last_change = millis();
-	    matrix_change(DEMO_NEXT);
-	    Serial.print("Got IR: Next to matrix state ");
-	    Serial.println(MATRIX_STATE);
-	    return;
-
-	case IR_RGBZONE_POWER2:
-	    Serial.println("Got IR: Power2");
-	case IR_RGBZONE_POWER:
-	    if (is_change()) { matrix_change(DEMO_PREV); return; }
-	    Serial.println("Got IR: Power, show all demos again and Hang on this demo");
-	    MATRIX_LOOP = 9999;
-	    changeBestOf(0);
-	    return;
-
-	case IR_RGBZONE_RED:
-	    Serial.println("Got IR: Red (0)");
-	    if (is_change()) { matrix_change(0); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0xFF0000;
-	    return;
-
-	case IR_RGBZONE_GREEN:
-	    Serial.println("Got IR: Green (3)");
-	    if (is_change()) { matrix_change(3); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x00FF00;
-	    return;
-
-	case IR_RGBZONE_BLUE:
-	    Serial.println("Got IR: Blue (5)");
-	    if (is_change()) { matrix_change(5); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x0000FF;
-	    return;
-
-	case IR_RGBZONE_WHITE:
-	    Serial.println("Got IR: White (7)");
-	    if (is_change()) { matrix_change(7); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0xFFFFFF;
-	    showip();
-	    return;
-
-
-	case IR_RGBZONE_RED2:
-	    Serial.println("Got IR: Red2 (9)");
-	    if (is_change()) { matrix_change(9); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0xCE6800;
-	    return;
-
-	case IR_RGBZONE_GREEN2:
-	    Serial.println("Got IR: Green2 (11)");
-	    if (is_change()) { matrix_change(11); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x00BB00;
-	    return;
-
-	case IR_RGBZONE_BLUE2:
-	    Serial.println("Got IR: Blue2 (13)");
-	    if (is_change()) { matrix_change(13); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x0000BB;
-	    return;
-
-	case IR_RGBZONE_PINK:
-	    Serial.println("Got IR: Pink (15)");
-	    if (is_change()) { matrix_change(15); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0xFF50FE;
-	    return;
-
-
-
-	case IR_RGBZONE_ORANGE:
-	    Serial.println("Got IR: Orange (17)");
-	    if (is_change()) { matrix_change(17); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0xFF8100;
-	    return;
-
-	case IR_RGBZONE_BLUE3:
-	    Serial.println("Got IR: Green2 (19)");
-	    if (is_change()) { matrix_change(19); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x00BB00;
-	    return;
-
-	case IR_RGBZONE_PURPLED:
-	    Serial.println("Got IR: DarkPurple (21)");
-	    if (is_change()) { matrix_change(21); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x270041;
-	    return;
-
-	case IR_RGBZONE_PINK2:
-	    Serial.println("Got IR: Pink2 (23)");
-	    if (is_change()) { matrix_change(23); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0xFFB9FF;
-	    Serial.println("Got IR: Pink2");
-	    return;
-
-
-
-	case IR_RGBZONE_ORANGE2:
-	    Serial.println("Got IR: Orange2 (25)");
-	    if (is_change()) { matrix_change(25); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0xFFCA49;
-	    return;
-
-	case IR_RGBZONE_GREEN3:
-	    Serial.println("Got IR: Green2 (27)");
-	    if (is_change()) { matrix_change(27); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x006A00;
-	    return;
-
-	case IR_RGBZONE_PURPLE:
-	    Serial.println("Got IR: DarkPurple2 (29)");
-	    if (is_change()) { matrix_change(29); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x2B0064;
-	    return;
-
-	case IR_RGBZONE_BLUEL:
-	    Serial.println("Got IR: BlueLight (31)");
-	    if (is_change()) { matrix_change(31); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x50A7FF;
-	    return;
-
-
-
-	case IR_RGBZONE_YELLOW:
-	    Serial.println("Got IR: Yellow (33)");
-	    if (is_change()) { matrix_change(33); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0xF0FF00;
-	    return;
-
-	case IR_RGBZONE_GREEN4:
-	    Serial.println("Got IR: Green2 (35)");
-	    if (is_change()) { matrix_change(35); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x00BB00;
-	    return;
-
-	case IR_RGBZONE_PURPLE2:
-	    Serial.println("Got IR: Purple2 (37)");
-	    if (is_change()) { matrix_change(37); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x660265;
-	    return;
-
-	case IR_RGBZONE_BLUEL2:
-	    Serial.println("Got IR: BlueLight2 (39)");
-	    if (is_change()) { matrix_change(39); return; }
-	    if (!colorDemo) STRIPDEMO = f_colorWipe;
-	    demo_color = 0x408BD8;
-	    return;
-
-
-	case IR_RGBZONE_RU:
-	    matrix_change(41);
-	    Serial.print("Got IR: Red UP switching to matrix state 41");
-	    Serial.println(MATRIX_STATE);
-	    return;
-
-	case IR_RGBZONE_GU:
-	    matrix_change(42);
-	    Serial.print("Got IR: Green UP switching to matrix state 42");
-	    Serial.println(MATRIX_STATE);
-	    return;
-
-	case IR_RGBZONE_BU:
-	    matrix_change(43);
-	    Serial.print("Got IR: Blue UP switching to matrix state 43");
-	    Serial.println(MATRIX_STATE);
-	    return;
-
-
-	case IR_RGBZONE_RD:
-	    Serial.print("Got IR: Red DOWN switching to matrix state 44");
-	    matrix_change(44);
-	    Serial.println(MATRIX_STATE);
-	    return;
-
-	case IR_RGBZONE_GD:
-	    Serial.print("Got IR: Green DOWN switching to matrix state 45");
-	    matrix_change(45);
-	    Serial.println(MATRIX_STATE);
-	    return;
-
-	case IR_RGBZONE_BD:
-	    Serial.print("Got IR: Blue DOWN switching to matrix state 47");
-	    matrix_change(47);
-	    Serial.println(MATRIX_STATE);
-	    return;
-
-	case IR_RGBZONE_QUICK:
-	    Serial.println("Got IR: Quick");
-	    //if (is_change()) { matrix_change(24); return; }
-	    change_speed(-10);
-	    return;
-
-	case IR_RGBZONE_SLOW:
-	    Serial.println("Got IR: Slow)");
-	    //if (is_change()) { matrix_change(28); return; }
-	    change_speed(+10);
-	    return;
-
-
-
-
-	case IR_RGBZONE_DIY1:
-	    Serial.println("Got IR: DIY1 (49)");
-	    if (is_change()) { matrix_change(49); return; }
-	    // this uses the last color set
-	    STRIPDEMO = f_colorWipe;
-	    Serial.println("Got IR: DIY1 colorWipe");
-	    return;
-
-	case IR_RGBZONE_DIY2:
-	    Serial.println("Got IR: DIY2 (51)");
-	    if (is_change()) { matrix_change(51); return; }
-	    // this uses the last color set
-	    STRIPDEMO = f_theaterChase;
-	    Serial.println("Got IR: DIY2/theaterChase");
-	    return;
-
-	case IR_RGBZONE_DIY3:
-	    Serial.println("Got IR: DIY3 (53)");
-	    if (is_change()) { matrix_change(53); return; }
-	    STRIPDEMO = f_juggle;
-	    Serial.println("Got IR: DIY3/Juggle");
-	    return;
-
-	case IR_RGBZONE_AUTO:
-	    Serial.println("Got IR: AUTO/bpm (55)");
-	    if (is_change()) { matrix_change(55); return; }
-	    matrix_change(DEMO_TEXT_THANKYOU);
-	    STRIPDEMO = f_bpm;
-	    return;
-
-
-	// From here, we jump numbers more quickly to cover ranges of demos 32-44
-	case IR_RGBZONE_DIY4:
-	    Serial.println("Got IR: DIY4 (57)");
-	    if (is_change()) { matrix_change(57); return; }
-	    STRIPDEMO = f_rainbowCycle;
-	    Serial.println("Got IR: DIY4/rainbowCycle");
-	    return;
-
-	case IR_RGBZONE_DIY5:
-	    Serial.println("Got IR: DIY5 (59)");
-	    if (is_change()) { matrix_change(59); return; }
-	    STRIPDEMO = f_theaterChaseRainbow;
-	    Serial.println("Got IR: DIY5/theaterChaseRainbow");
-	    return;
-
-	case IR_RGBZONE_DIY6:
-	    Serial.println("Got IR: DIY6 (100)");
-	    if (is_change()) { matrix_change(100); return; }
-	    STRIPDEMO = f_doubleConvergeRev;
-	    Serial.println("Got IR: DIY6/DoubleConvergeRev");
-	    return;
-
-	case IR_RGBZONE_FLASH:
-	    Serial.println("Got IR: FLASH/RPI restart");
-	    if (is_change()) { Serial.println("Restart PI pressed"); Serial.println("|RS"); return; }
-	    STRIPDEMO = f_flash;
-	    return;
-
-	// And from here, jump across a few GIF anims (45-53)
-	case IR_RGBZONE_JUMP3:
-	    Serial.println("Got IR: JUMP3/Cylon (130)");
-	    if (is_change()) { matrix_change(130); return; }
-	    STRIPDEMO = f_cylon;
-	    return;
-
-	case IR_RGBZONE_JUMP7:
-	    Serial.println("Got IR: JUMP7/CylonWithTrail (160)");
-	    if (is_change()) { matrix_change(160); return; }
-	    STRIPDEMO = f_cylonTrail;
-	    return;
-
-	case IR_RGBZONE_FADE3:
-	    Serial.println("Got IR: FADE3/DoubleConverge (69)");
-	    if (is_change()) { matrix_change(69); return; }
-	    STRIPDEMO = f_doubleConverge;
-	    return;
-
-	case IR_RGBZONE_FADE7:
-	    Serial.println("Got IR: FADE7/DoubleConvergeTrail (108)");
-	    // TFSF display
-	    if (is_change()) { matrix_change(108); return; }
-	    STRIPDEMO = f_doubleConvergeTrail;
-	    return;
-
-	case IR_JUNK:
-	    return;
-
-	default:
-	    Serial.print("Got unknown IR value: ");
-	#ifdef ESP32RMTIR
-	    Serial.print(rcvGroup);
-	    Serial.print(" / ");
-	#endif
-	    Serial.println(result, HEX);
-	    return;
-	}
-    }
-#else
     return;
-#endif // IR_RECV_PIN
 }
 
 
@@ -5831,7 +5316,6 @@ void read_config_index() {
     File file;
 
     if (! (file = FSO.open(pathname)
-    // FIXME: should this say ESP8266 instead?
     #ifdef FSOSPIFFS
 				    , "r"
     #endif
@@ -6133,32 +5617,6 @@ void setup() {
     Serial.println(__DATE__);
     Serial.println(__TIME__);
 
-#ifdef ESP8266
-    Serial.println("Init ESP8266");
-    // Turn off Wifi
-    // https://www.hackster.io/rayburne/esp8266-turn-off-wifi-reduce-current-big-time-1df8ae
-    WiFi.forceSleepBegin();		  // turn off ESP8266 RF
-    // No blink13 in ESP8266 lib
-    // this doesn't exist in the ESP8266 IR library, but by using pin D4
-    // IR receive happens to make the system LED blink, so it's all good
-    //irrecv.blink13(true);
-#elif defined(IR_RECV_PIN)
-    Serial.println("vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv");
-    Serial.println("| Legacy IR code enabled, but it's not global space safe with RMT.            |");
-    Serial.println("| Consider rewriting to setup()-time init if the code is still desired/needed |");
-    Serial.println("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^");
-    #ifdef ESP32
-	Serial.println("If things hang very soon, make sure you don't have PSRAM enabled on a non PSRAM board");
-	#ifndef ESP32RMTIR
-	Serial.println("Init ESP32, set IR receive NOT to blink system LED");
-	irrecv.blink13(false);
-	#endif
-    #else
-	Serial.println("Init NON ESP8266/ESP32, set IR receive to blink system LED");
-	irrecv.blink13(true);
-    #endif
-#endif
-
     Serial.println("\nEnabling Neopixels strip (if any) and Configured Display.");
 #ifdef NEOPIXEL_PIN
     Serial.print("Using FastLED on pin ");
@@ -6224,7 +5682,7 @@ void setup() {
 
 	Serial.println("Pause to run wifi before config file parsing ('w' to stay here)");
 	while (i--) {
-            if (check_startup_IR_serial() == 2) {
+            if (check_startup_serial() == 2) {
                 Serial.println("Will pause to set wifi setup");
                 i = 6000;
             }
@@ -6309,18 +5767,6 @@ void setup() {
     leds_show();
 #endif // NEOPIXEL_PIN
 
-#ifdef IR_RECV_PIN
-    #ifndef ESP32RMTIR
-	irrecv.enableIRIn(); // Start the receiver
-    #else
-	irrecv.start(IR_RECV_PIN);
-    #endif
-    Serial.print("Enabled IRin on pin ");
-    Serial.println(IR_RECV_PIN);
-#else
-    Serial.println("IR Disabled");
-#endif
-
     GifAnim(65535); // Compute how many GIFs are defined
     Serial.println("vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv");
     Serial.print("Number of GIFs defined: ");
@@ -6366,7 +5812,7 @@ void setup() {
     uint16_t w = 100;
     Serial.println("Pause to check that all the pixels work ('p' or power to stay here)");
     while (w--) {
-      if (check_startup_IR_serial()) {
+      if (check_startup_serial()) {
           Serial.println("Will pause on debug screen");
           w = 60000;
       }
@@ -6422,8 +5868,8 @@ void setup() {
 
 #endif // NEOPIXEL_PIN
 
-    // Check IR every 20ms or so (cooperative multitasking)
-    Events.addHandler(IR_Serial_Handler, 20);
+    // Check serial every 20ms or so (cooperative multitasking)
+    Events.addHandler(Serial_Handler, 20);
 
     // This is tricky, with FastLED output, sending all the pixels will take
     // most of the CPU time, but Aiko should ensure that other handlers get

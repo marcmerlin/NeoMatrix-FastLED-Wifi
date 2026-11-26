@@ -23,15 +23,11 @@
     #endif
 #endif
 
-#ifdef ESP8266
-#define M32BY8X3
-#endif
-
 #define LEDMATRIX
 #define DISABLE_MATRIX_TEST
 #include "neomatrix_config.h"
 
-// All my backends (ESP8266, ESP32, and ArduinoOnPC) have some kind of FS
+// All my backends (ESP32 and ArduinoOnPC) have some kind of FS
 // Backend. Technically this code could run on some chip that has no FS
 // (like a teensy with sdcard), and all demos outside of GIFS will work,
 // but you will have to make read_config_index work somehow, probably by
@@ -132,51 +128,13 @@ uint8_t led_brightness = 64;
 #elif mheight == 32
     #define STRIP_NUM_LEDS LED_LENGTH
     CRGB leds[STRIP_NUM_LEDS];
-
-    #ifdef ESP8266
-	uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 5;
-	#define NEOPIXEL_PIN D1 // GPIO5
-	#define IR_RECV_PIN D4
-    #else
-	uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 7;
-        #define IR_RECV_PIN 34
-	#define NEOPIXEL_PIN 13
-    #endif
+    uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 7;
+    #define NEOPIXEL_PIN 13
 #else
     #error "unknown matrix height, no idea what demos to run"
 #endif
 
-#ifdef ESP32
-// Use https://github.com/lbernstone/IR32.git instead of IRRemote
-// 0x4008fd64: invoke_abort at /Users/ficeto/Desktop/ESP32/ESP32/esp-idf-public/components/esp32/panic.c line 155
-// 0x4008ff95: abort at /Users/ficeto/Desktop/ESP32/ESP32/esp-idf-public/components/esp32/panic.c line 170
-// 0x4008b6f7: xRingbufferReceive at /Users/ficeto/Desktop/ESP32/ESP32/esp-idf-public/components/esp_ringbuf/ringbuf.c line 845
-// 0x400f323c: IRRecv::read(char*&, bool) at /home/merlin/Arduino/libraries/IR32/src/IRRecv.cpp line 128
-// 0x400e7689: check_startup_IR_serial() at /home/merlin/arduino/emulation/ArduinoOnPc-FastLED-GFX-LEDMatrix/examples/NeoMatrix-FastLED-IR/NeoMatrix-FastLED-IR.ino line 3287
-// 0x400e805a: setup() at /home/merlin/arduino/emulation/ArduinoOnPc-FastLED-GFX-LEDMatrix/examples/NeoMatrix-FastLED-IR/NeoMatrix-FastLED-IR.ino line 4715
-// 0x400f7e6b: loopTask(void*) at /home/merlin/Arduino/hardware/espressif/esp32/cores/esp32/main.cpp line 14
-// 0x4008bb7d: vPortTaskWrapper at /Users/ficeto/Desktop/ESP32/ESP32/esp-idf-public/components/freertos/port.c line 143
-//#define ESP32RMTIR
-
-    #ifdef ARDUINO_ESP32_DEV
-	// this does not work with new ESP32 core
-	#ifndef ARDUINO_RUNNING_CORE
-	    #pragma message "will enable IR for ESP32"
-	    #define IR_RECV_PIN 34
-	#endif
-    #else
-	// New chip is Waveshare ESP32_S3_Zero
-	// Built in 512KB of SRAM and 384KB ROM, onboard 4MB Flash memory and 2MB PSRAM
-	// We don't use IR anymore, and the current RMT global space code is not even
-	// safe anymore.
-	//#undef IR_RECV_PIN
-    #endif
-#endif
-
 // Disable fonts in many sizes
-// Sketch uses 283784 bytes (27%) of program storage space. Maximum is 1044464 bytes.
-// Global variables use 32880 bytes (40%) of dynamic memory, leaving 49040 bytes for local variables. Maximum is 81920 bytes.
-// Uploading 287936 bytes from /tmp/arduino_build_498793/NeoMatrix-FastLED-IR.ino.bin to flash at 0x00000000
 //#define NOFONTS 1
 
 void matrix_show();
