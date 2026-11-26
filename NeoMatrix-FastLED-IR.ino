@@ -893,7 +893,7 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
     static uint16_t size;
     static uint8_t l;
     static int16_t faster = 0;
-    static bool dont_exit;
+    static bool exiting = false;
     static uint16_t delayframe = 1;
     const char letters[] = { 'T', 'F', 'S', 'F' };
     uint8_t speed = 30;
@@ -905,7 +905,9 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
 	direction = 1;
 	size = 3;
 	l = 0;
-	if (MATRIX_LOOP == -1) { dont_exit = 1; delayframe = 2; faster = 0; };
+	exiting = false;
+	delayframe = 1;
+	faster = 0;
 	matrix->setTextSize(1);
 	repeat = 4;
 	if (zoom_type == 99) { size = 18; repeat = 10; };
@@ -920,7 +922,7 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
     }
     delayframe = max((speed / 10) - faster , 1);
     // before exiting, we run the full delay to show the last frame long enough
-    if (dont_exit == 0) { dont_exit = 1; return 0; }
+    if (exiting) { exiting = false; return 0; }
 
     // Either show one letter at a time and change the size and color on smaller
     // displays (l is incremented at the bottom to switch letters), or on a bigger
@@ -1008,8 +1010,7 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
 
     //Serial.println("Done with font animation");
     faster++;
-    MATRIX_RESET_DEMO = true;
-    dont_exit =  0;
+    exiting = true;
     // Serial.print("delayframe on last letter ");
     // Serial.println(delayframe);
     // After showing the last letter, pause longer
@@ -5611,22 +5612,24 @@ void rebuild_main_page_local() {
     }
 
     WebPages->addSelect("Panel Demo", actionProc, MATRIX_DEMO, HTML_DEMOCHOICE);
+    for (uint16_t i = 0; i < DEMO_ARRAY_SIZE; i++) {
+	if (demo_menu_str[i] != NULL) {
+	    free(demo_menu_str[i]);
+	    demo_menu_str[i] = NULL;
+	}
+    }
     for (uint16_t i=0; i <= DEMO_LAST_IDX; i++) {
 	uint16_t pos = demo_mapping[i].reverse;
 	//Serial.print(i);
 	//Serial.print(" -> ");
 	//Serial.println(pos);
 
-	if (demo_menu_str[demoidx(i)] != NULL) {
-	    free(demo_menu_str[demoidx(i)]);
-	    demo_menu_str[demoidx(i)] = NULL;
-	}
 	if (!demo_list[demoidx(i)].func) continue;
 	// It may not be safe to use PSRAM with code called inside wifi callback
 	// actually it seems like it is now that PSRAM is turned off in SmartMatrix
-	char *option = (char *) mallocordie("wifi addselectoption", strlen (demo_list[demoidx(i)].name) + 13);
-	sprintf(option, "%03d->%03d/%1d: ", i, pos, demo_mapping[pos].enabled[PANELCONFNUM]);
-	strcpy(option+12, demo_list[demoidx(i)].name);
+	size_t optlen = strlen(demo_list[demoidx(i)].name) + 16;
+	char *option = (char *) mallocordie("wifi addselectoption", optlen);
+	snprintf(option, optlen, "%03d->%03d/%1d: %s", i, pos, demo_mapping[pos].enabled[PANELCONFNUM], demo_list[demoidx(i)].name);
 	WebPages->addSelectOption(option, i);
 	demo_menu_str[demoidx(i)] = option;
     }
