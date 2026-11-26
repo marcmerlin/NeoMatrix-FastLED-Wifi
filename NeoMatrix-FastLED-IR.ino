@@ -152,7 +152,8 @@ const char *panelconfnames[CONFIGURATIONS] = {
     "Fence 350x12",
     "SmartMatrix Shirt Dance 64x96 ESP32",
     "RPI-RGB-Panels Shirt Dance 128x192 rPi",
-    "Shirt Dance 128x192 rPi BestOf Groups" };
+    "Shirt Dance 128x192 rPi BestOf Groups", 
+};
 
 typedef struct demo_entry_ {
     const char *name;
@@ -272,7 +273,7 @@ uint32_t last_change = millis();
 typedef enum {
     f_nothing = 0,
     f_colorWipe = 1,
-    f_rainbow = 2,
+    f_rainbow = 2,   // this one was removed
     f_rainbowCycle = 3,
     f_theaterChase = 4,
     f_theaterChaseRainbow = 5,
@@ -290,7 +291,6 @@ typedef enum {
 const char *StripDemoName[] = {
     "nothing",
     "colorWipe",
-    "rainbow",
     "rainbowCycle",
     "theaterChase",
     "theaterChaseRainbow",
@@ -1702,7 +1702,6 @@ uint8_t scrollText(const char str[], uint8_t len) {
 	MATRIX_RESET_DEMO = true;
 	return 0;
     }
-    matrix_show();
     return repeat;
 }
 
@@ -1765,7 +1764,6 @@ uint8_t DoublescrollText(uint32_t choice) {
 	MATRIX_RESET_DEMO = true;
 	return 0;
     }
-    matrix_show();
     return repeat;
 }
 
@@ -3057,8 +3055,8 @@ uint8_t grey_test(uint32_t unused) {
       state = 0;
     }
 
-    // we will be called 100 time of returning 0 and for each of those
-    // times 2 run 100 times before returning 0, so that's 10k calls
+    // we will be called 100 times with returning 0 and for each of those
+    // times.
     // yes, this is long, its mean to be for pixel/panel debugging
     if (state++ < 100) return 1;
 
@@ -3080,8 +3078,8 @@ uint8_t white_test(uint32_t unused) {
       state = 0;
     }
 
-    // we will be called 100 time of returning 0 and for each of those
-    // times 2 run 100 times before returning 0, so that's 10k calls
+    // we will be called 100 times with returning 0 and for each of those
+    // times.
     // yes, this is long, its mean to be for pixel/panel debugging
     if (state++ < 100) return 1;
 
@@ -3100,13 +3098,13 @@ uint8_t white_test(uint32_t unused) {
 // PANELCONFNUM 0:24x32, 1:64x64 (BM), 2:350x12 (fence), 3:64x96 (Trance), 4:128x192, 5: 128x192 alternate demos
 uint16_t demoidx(uint16_t idx) {
     if (idx<100) return idx;
+    if (idx>DEMO_ARRAY_SIZE) return 0;
 
-    // If the demo# is too high, map to the null demo
-    if (PANELCONFNUM == 0 && idx>129) return 0;
+    if (PANELCONFNUM == 0) return idx;
+
     if (PANELCONFNUM < 4  && idx>219) return 0;
 
     // panelconf0 has direct mapping to 100, the others start at 120
-    if (PANELCONFNUM == 0) return idx;
     if (PANELCONFNUM < 4) return (idx+20);
     // 192h demos are 120 to 180 (for 100 to 160) and then jump to 240
     if (idx < 160) return (idx+20);
@@ -4034,11 +4032,12 @@ void changeBestOf(uint8_t bestof) {
 }
 
 void changePanelConf(uint8_t conf ) {
+    if (conf >= CONFIGURATIONS) return;
     Serial.print("ChangePanel to conf ");
     Serial.println(panelconfnames[conf]);
     PANELCONFNUM = conf;
-#ifdef WIFI
     process_config(true);
+#ifdef WIFI
     rebuild_main_page();
     rebuild_advanced_page();
 #endif
@@ -5156,12 +5155,14 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 	    Serial.print("|T:");
 	    Serial.println(DISPLAYTEXT);
 	    matrix_change(DEMO_TEXT_INPUT, false, 10);
+	    w.puts(DISPLAYTEXT.c_str());
+	    return;
 	}
 
 	if (strcmp(request.query[0], "mtext") == 0) {
-	    uint16_t ix = 0;
+	    size_t ix = 0;
 	    // k counts arg + value, we only want the number of pairs
-	    uint8_t cnt = k/2;
+	    size_t cnt = k/2;
 	    DISPLAYTEXT="00,00,9999,0,1,";
 
 	    WebPages->renderHttpResponseHeader("text/html", 200);
@@ -5180,6 +5181,7 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 	    w.puts("Str: ");
 	    w.puts(DISPLAYTEXT.c_str());
 	    w.puts("<br>\n");
+	    return;
 	}
 
 	// Changes to config file lines, look like this:

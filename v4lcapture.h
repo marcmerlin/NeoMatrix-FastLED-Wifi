@@ -43,8 +43,9 @@ void v4l2fb(bool mirror) {
     uint32_t i;
     uint16_t X;
 
-    if (mw > CAPTURE_W || mh > CAPTURE_H || !buffer_.start || buffer_.start == MAP_FAILED) return;
-    uint16_t capt_offx = (CAPTURE_W - mw)/2;
+    if (mw > CAPTURE_W || mh > CAPTURE_H || !buffer_.start || buffer_.start == MAP_FAILED ||
+        buffer_.length < (size_t)CAPTURE_W * CAPTURE_H * 2) return;
+    uint16_t capt_offx = ((CAPTURE_W - mw)/2) & ~1U;
     uint16_t capt_offy = (CAPTURE_H - mh)/2;
     for (uint16_t y = 0; y<mh; y++) {
 	for (uint16_t x = 0; x<mw; x+=2) {
