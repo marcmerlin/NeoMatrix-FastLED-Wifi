@@ -168,13 +168,10 @@ typedef struct demo_entry_ {
 char *demo_menu_str[DEMO_ARRAY_SIZE];
 #endif
 
-// demoidx() does the mapping from demo index number to a slot in demo_list
-// this it to given slots like 100 to a different demo depending on the runtime
-// chosen (like ESP32 64x96 to 128x192)
-// Demo_Entry demo_list[] is defined below
+// demoidx() bounds-checks a 1:1 demo_list[] slot index (defined below)
 
 // Those are the lines defined in demo_map.txt config
-// 400(0-399) lines for 365 in demo_list
+// DEMO_ARRAY_SIZE lines (0..DEMO_ARRAY_SIZE-1), 1:1 with demo_list[]
 typedef struct mapping_entry_ {
     // reverse mapping to the original demo slot (for demos that are
     // swapped to a different slot)
@@ -187,7 +184,6 @@ typedef struct mapping_entry_ {
     uint16_t reverse;
 } Mapping_Entry;
 
-// It's safe and easy to define it a bit too large, though.
 // ESP32: ~6.2 KB DRAM, 0 B Flash (635 * 10 B; ESP8266: 120 * 10 B = ~1.2 KB DRAM)
 Mapping_Entry demo_mapping[DEMO_ARRAY_SIZE];
 
@@ -3945,7 +3941,7 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
     if (directmap) {
 	// bypass MATRIX_STATE (which will now be incorrect) and point directly
 	// to the desired demo without going though demo_mapping array.
-	if (demo < 0 || demo >= DEMO_ARRAY_SIZE || demoidx(demo) >= DEMO_ARRAY_SIZE) {
+	if (demo < 0 || demo >= DEMO_ARRAY_SIZE) {
 	    Serial.print(" ERROR: out of range directmap demo ");
 	    Serial.println(demo);
 	    demo = 0;
@@ -4012,9 +4008,6 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
 	}
 	Serial.print(", mapped to matrix demo ");
 	Serial.print(MATRIX_DEMO);
-	Serial.print("  / demoidx map: ");
-	Serial.print(demoidx(MATRIX_DEMO));
-	Serial.print(")");
     }
     #ifdef ARDUINOONPC
 	// if we are connected to a remote device, let it change patterns for us
@@ -5706,7 +5699,6 @@ void register_config_page() {
 	w.putf("<INPUT TYPE=submit NAME=submit VALUE=SAVE>\n");
 	w.putf("</FORM><BR>\n");
 
-	w.putf("Array idx below is offset for GIF mappings<BR>\n");
 	w.putf("Click Commit Button at the bottom to save to RAM<BR><BR>\n");
 	w.putf("<FORM METHOD=GET ACTION=/form>\n");
 
@@ -5832,10 +5824,7 @@ void read_config_index() {
 					    ) ) Serial.println("Error opening demo_map.txt");
     while (file.available()) {
 	String line = file.readStringUntil('\n');
-	// input looked like this
-	// 1 3 3 3 3 106 001 the last column is line number, used for resorting the file
-        // new format with d192b (2nd bestof)
-	// 1 3 3 3 3 0 106 001 the last column is line number, used for resorting the file
+        // d32 d64 d96bm d96 d192 d192b dmap sortpos (last column used only for resorting the file)
 	scanret = sscanf(line.c_str(), "%d %d %d %d %d %d %d", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap);
     #endif // ARDUINOONPC
 	if (line[0] == '#' || scanret != 7) {
@@ -5846,13 +5835,12 @@ void read_config_index() {
 	    #endif
 	    continue;
 	}
-	if (index >= DEMO_ARRAY_SIZE || dmap < 0 || dmap >= DEMO_ARRAY_SIZE || demoidx(dmap) >= DEMO_ARRAY_SIZE) {
+	if (index >= DEMO_ARRAY_SIZE || dmap < 0 || dmap >= DEMO_ARRAY_SIZE) {
 	    Serial.print("Skipping out-of-range config line index=");
 	    Serial.print(index); Serial.print(" dmap="); Serial.println(dmap);
 	    continue;
 	}
-	// We use dmap, the original mapping defined in the config file
-	// it is only mapped to a real demo in demo_list[] at runtime
+        // dmap is the direct 1:1 slot index in demo_list[]
 	demo_mapping[index].mapping = dmap;
 	demo_mapping[index].enabled[0] = d32;
 	demo_mapping[index].enabled[1] = d64;
@@ -5860,24 +5848,22 @@ void read_config_index() {
 	demo_mapping[index].enabled[3] = d96;
 	demo_mapping[index].enabled[4] = d192;
 	demo_mapping[index].enabled[5] = d192b;
-	if (demo_list[demoidx(dmap)].name == NULL && (d32+d64+d96bm+d96+d192)) {
+	if ((demo_list[demoidx(dmap)].name == NULL || demo_list[demoidx(dmap)].name[0] == '\0') && (d32+d64+d96bm+d96+d192+d192b)) {
 	    Serial.print("Error ");
 	    Serial.print(index++);
 	    Serial.print(" is mapped to an undefined demo ");
 	    Serial.println(dmap);
-	    Serial.print(" demoidx map: ");
-	    Serial.println(demoidx(dmap));
 	    delay((uint32_t) 100);
 	    continue;
 	}
     //#define DEBUG_CFG_READ
     #ifdef DEBUG_CFG_READ
 	#ifdef ESP32
-	    Serial.printf("%3d: %d, %d, %d, %d, %d , %d -> %3d/%3d (ena:%d) => ", index, d32,  d64,  d96bm,  d96,  d192, d192b,
-			  dmap, demoidx(dmap), demo_mapping[index].enabled[PANELCONFNUM]);
+	    Serial.printf("%3d: %d, %d, %d, %d, %d, %d -> %3d (ena:%d) => ", index, d32, d64, d96bm, d96, d192, d192b,
+			  dmap, demo_mapping[index].enabled[PANELCONFNUM]);
 	#elif ARDUINOONPC
-	           printf("%3d: %d, %d, %d, %d, %d, %d  -> %3d/%3d (ena:%d) => ", index, d32,  d64,  d96bm,  d96,  d192, d192b,
-			  dmap, demoidx(dmap), demo_mapping[index].enabled[PANELCONFNUM]);
+	           printf("%3d: %d, %d, %d, %d, %d, %d -> %3d (ena:%d) => ", index, d32, d64, d96bm, d96, d192, d192b,
+			  dmap, demo_mapping[index].enabled[PANELCONFNUM]);
 	#else
 	    Serial.print(index);
 	    Serial.print(" ");
