@@ -270,18 +270,17 @@ uint32_t last_change = millis();
 typedef enum {
     f_nothing = 0,
     f_colorWipe = 1,
-    f_rainbow = 2,   // this one was removed
-    f_rainbowCycle = 3,
-    f_theaterChase = 4,
-    f_theaterChaseRainbow = 5,
-    f_cylon = 6,
-    f_cylonTrail = 7,
-    f_doubleConverge = 8,
-    f_doubleConvergeRev = 9,
-    f_doubleConvergeTrail = 10,
-    f_flash = 11,
-    f_juggle = 12,
-    f_bpm = 13,
+    f_rainbowCycle = 2,
+    f_theaterChase = 3,
+    f_theaterChaseRainbow = 4,
+    f_cylon = 5,
+    f_cylonTrail = 6,
+    f_doubleConverge = 7,
+    f_doubleConvergeRev = 8,
+    f_doubleConvergeTrail = 9,
+    f_flash = 10,
+    f_juggle = 11,
+    f_bpm = 12,
 } StripDemo;
 
 
@@ -556,9 +555,6 @@ void help() {
     Serial.println("'|yy' 'Switching to scrolling images'");
     Serial.println("'|YY' 'Switching to stable images for pictures'");
     Serial.println();
-    #ifdef NVRAM
-    show_nvram_func_help();
-    #endif
 }
 
 // Convert a BGR 4/4/4 bitmap to RGB 5/6/5 used by Adafruit_GFX
@@ -894,6 +890,7 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
     static uint8_t l;
     static int16_t faster = 0;
     static bool exiting = false;
+    static int16_t expected_loop = -2;
     static uint16_t delayframe = 1;
     const char letters[] = { 'T', 'F', 'S', 'F' };
     uint8_t speed = 30;
@@ -907,7 +904,8 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
 	l = 0;
 	exiting = false;
 	delayframe = 1;
-	faster = 0;
+	if (MATRIX_LOOP != expected_loop) faster = 0;
+	expected_loop = -2;
 	matrix->setTextSize(1);
 	repeat = 4;
 	if (zoom_type == 99) { size = 18; repeat = 10; };
@@ -922,7 +920,11 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
     }
     delayframe = max((speed / 10) - faster , 1);
     // before exiting, we run the full delay to show the last frame long enough
-    if (exiting) { exiting = false; return 0; }
+    if (exiting) {
+	exiting = false;
+	expected_loop = (MATRIX_LOOP > 1) ? (MATRIX_LOOP - 1) : -2;
+	return 0;
+    }
 
     // Either show one letter at a time and change the size and color on smaller
     // displays (l is incremented at the bottom to switch letters), or on a bigger
@@ -1009,7 +1011,7 @@ uint8_t tfsf_zoom(uint32_t zoom_type) {
     if (zoom_type == 1 && direction == 2) return repeat;
 
     //Serial.println("Done with font animation");
-    faster++;
+    if (faster < 10) faster++;
     exiting = true;
     // Serial.print("delayframe on last letter ");
     // Serial.println(delayframe);
@@ -1216,13 +1218,17 @@ uint8_t rotate_text(uint32_t whichone=0) {
       else  line =  y_offset_32[numlines][l];
       // printf("Got %d  %d out of %d\n", whichone, l, numlines);
       const char *word = (whichone == 0 && l == 2 && PANELCONFNUM == 2) ? "BURN" : text[whichone][l];
-      String textdisp = String(word);
-      if (mh <=  96) textdisp.toUpperCase();
+      char textdisp[24];
+      strncpy(textdisp, word, sizeof(textdisp) - 1);
+      textdisp[sizeof(textdisp) - 1] = '\0';
+      if (mh <= 96) {
+          for (char *p = textdisp; *p; p++) *p = toupper((unsigned char)*p);
+      }
 
       if (l != numlines-1) {
         if ((state > (l*duration-l*overlap)/spd && state < ((l+1)*duration-l*overlap)/spd) || spd > displayall) {
             matrix->setPassThruColor(color[whichone][l]);
-            matrix->setCursor(text_xcenter((char *)textdisp.c_str()), line);
+            matrix->setCursor(text_xcenter(textdisp), line);
             matrix->print(textdisp);
             // Don't show the last line on the first pass.
             if (l>0) firstpass = 1;
@@ -1230,7 +1236,7 @@ uint8_t rotate_text(uint32_t whichone=0) {
       } else {
         if ((state > (l*duration-l*overlap)/spd || (state < overlap/spd && firstpass)) || spd > displayall)  {
             matrix->setPassThruColor(color[whichone][l]);
-            matrix->setCursor(text_xcenter((char *)textdisp.c_str()), line);
+            matrix->setCursor(text_xcenter(textdisp), line);
             matrix->print(textdisp);
         }
       }
@@ -1918,9 +1924,9 @@ uint8_t GifAnim(uint32_t idx) {
 
     // force the last index to detect too many initializers
     // ESP32: ~8.0 KB Flash (.rodata), 0 B DRAM (515 * 16 B, plus path string literals in Flash)
-    static const Animgif animgif[515] = {
-        // Less memory, so we have a smaller array
-	#ifdef ESP8266
+    #ifdef ESP8266
+    // Less memory, so we have a smaller array
+    static const Animgif animgif[20] = {
 /* 000 */   {"/gifs/32anim_photon.gif",			10, -4, 0, 10, 10, 0, 0 },
 	    {"/gifs/32anim_flower.gif",			10, -4, 0, 10, 10, 0, 0 },
 	    {"/gifs/32anim_balls.gif",			10, -4, 0, 10, 10, 0, 0 },
@@ -1941,8 +1947,10 @@ uint8_t GifAnim(uint32_t idx) {
 /* 017 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
 /* 018 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
 /* 019 */   { NULL, 0, 0, 0, 0, 0, 0, 0 },
-	#elif mheight <= 96
-/* 000 */   { ROOT  "215_fallingcube.gif",		15, 0, 0, 10, YMUL, 0, 0 }, // 100
+    #else
+    static const Animgif animgif[515] = {
+	#if mheight <= 96
+/* 000 */   { ROOT  "215_fallingcube.gif",		15, 0, 0, 10, YMUL, 0, 0 }, // 120
 	    { ROOT  "257_colormesh_wave.gif",		20, 0, 0, 10, YMUL, 0, 0 }, 
 	    { ROOT  "271_mj.gif",			15,-14,3, 15, YMUL, 0, 0 },
 	    { ROOT  "193_redplasma.gif",		10, 0, 0, 10, YMUL, 0, 0 },
@@ -2024,20 +2032,20 @@ uint8_t GifAnim(uint32_t idx) {
 /* 044 */   { ROOT  "BM_TheMan_Red.gif",	10, 0,  0, 10, 10,128,128  },
 /* 045 */   { ROOT  "BM_TheMan_Green.gif",	10, 0, 10, 10, 10,128,212  },
 	#endif
-/* 046 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 047 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 048 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 049 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 050 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 051 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 052 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 053 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 054 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 055 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 056 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 057 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 058 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
-/* 059 */   { ROOT  "",				10, 0 , 0, 10, 10, 64, 64  },
+/* 046 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 047 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 048 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 049 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 050 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 051 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 052 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 053 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 054 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 055 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 056 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 057 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 058 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
+/* 059 */   { NULL,				10, 0 , 0, 10, 10, 64, 64  },
 
 // update FIRSTESP32 if you change the index
 /* 060 */   { ROOT  "087_net.gif",		05, 0, 0, 10, YMUL, 0, 0 },
@@ -2102,7 +2110,7 @@ uint8_t GifAnim(uint32_t idx) {
 /* 117 */   { NULL, 0, 0 , 0, 0 , 0, 0 , 0  },
 /* 118 */   { NULL, 0, 0 , 0, 0 , 0, 0 , 0  },
 /* 119 */   { NULL, 0, 0 , 0, 0 , 0, 0 , 0  },   // If you extend this, please change LASTESP32IDX
-/* 120 */   { ROOT  "abstract_colorful.gif",		10, 0, 0, 10, 10, 0, 0 }, // 160
+/* 120 */   { ROOT  "abstract_colorful.gif",		10, 0, 0, 10, 10, 0, 0 }, // 240
 /* 121 */   { ROOT  "Aki5PC6_Running.gif",		10, 0, 0, 10, 10, 0, 0 },
 /* 122 */   { ROOT  "dancing_lady.gif",			10,-32,0, 15, 15, 0, 0 },
 /* 123 */   { ROOT  "GirlSexyAnimateddance.gif",	10,-32,0, 15, 15, 0, 0 },
@@ -2502,6 +2510,7 @@ uint8_t GifAnim(uint32_t idx) {
 /* 513 */   { ROOT  "DJ_Yoji_Biomehanika.gif",	10, 0,  0, 10, 10,128,178 },
 // Leave Superstrings as last (enabled in demo_map.txt so DEMO_LAST_IDX covers all DJs)
 /* 514 */   { ROOT  "DJ_Superstrings.gif"     ,         10, 6,  9, 10, 10,148,210 },
+    #endif // ESP8266
         };
 
     //
@@ -2979,6 +2988,7 @@ uint8_t tmed(uint32_t demo) {
 	Serial.print("Starting ME Table Demo #");
 	Serial.println(demo);
 	MATRIX_RESET_DEMO = false;
+	delayframe = dfinit;
 	td_init();
 
 	switch (demo) {
@@ -3156,7 +3166,7 @@ uint8_t thank_you(uint32_t unused) {
 
 #ifdef M32BY8X3
     const char str[] = "Thank You :)";
-    ret = scrollText(str, sizeof(str));
+    ret = scrollText(str, sizeof(str) - 1);
 #else
     ret = display_text("Thank\nYou\nVery\nMuch", 0, 0, 10, NULL, 0, 1);
     fixdrawRGBBitmap(104, 86, RGB_bmp, 8, 8);
@@ -3365,7 +3375,6 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 097 */ { "White Test", white_test, -1 },
 /* 098 */ { "Camera", call_v4lcapture, 0 },
 /* 099 */ { "Camera Mirror", call_v4lcapture, 1 },
-// Up to here, there is a 1-1 mapping from the ID
 // mheight == 32 (PC 0)
 /* 100 */ { "GIF photon"	, GifAnim,  0 },
 /* 101 */ { "GIF flower"	, GifAnim,  1 },
@@ -3389,7 +3398,7 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 119 */ { "", NULL, -1 },
 // Since ESP8266 has less memory and fewer GIFS, let's set DEMO_ARRAY_SIZE
 // to 120 on that platform
-//
+#ifndef ESP8266
 // ESP32 and rPi continue below
 // mheight > 32, shared animated gifs (PC 1..5)
 // It is ok to map them to different filenames depending on the
@@ -3519,7 +3528,7 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 238 */ { "", NULL, -1 },
 /* 239 */ { "", NULL, -1 },
 
-// 128x192-only GIFs (PC 4..5), animgif 120..359
+// 128x192-only GIFs (PC 4..5), animgif 120..514
 /* 240 */ { "GIF abstract colorful",	 GifAnim, 120 },
 /* 241 */ { "GIF Aki5PC6 Running",	 GifAnim, 121 },
 /* 242 */ { "GIF dancing lady",		 GifAnim, 122 },
@@ -3921,6 +3930,7 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 // Last, do not move/resort (enabled in demo_map.txt so DEMO_LAST_IDX covers all DJs)
 /* 634 */ { "GIF Superstrings",       GifAnim, 514 }, // on for earlier demos to work
     // If you add elements past 634, please update DEMO_ARRAY_SIZE
+#endif // !ESP8266
 };
 
 void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
@@ -3979,7 +3989,7 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
 		if (demo==DEMO_NEXT) if (++MATRIX_STATE > DEMO_LAST_IDX) MATRIX_STATE = 0;
 		// skip text demos on prev/next
 		if (MATRIX_STATE >= DEMO_TEXT_FIRST && MATRIX_STATE <= DEMO_TEXT_LAST) { 
-		    if (demo==DEMO_PREV) MATRIX_STATE--; else MATRIX_STATE++; 
+		    if (demo != DEMO_PREV && demo != DEMO_NEXT) MATRIX_STATE++;
 		    continue;
 		}
 
@@ -4130,8 +4140,9 @@ void leds_setcolor(uint16_t i, uint32_t c) {
 }
 #endif // NEOPIXEL_PIN
 
+uint8_t current_brightness = DFL_MATRIX_BRIGHTNESS_LEVEL;
 void change_brightness(int8_t change, bool absolute=false) {
-    static uint8_t brightness = DFL_MATRIX_BRIGHTNESS_LEVEL;
+    uint8_t &brightness = current_brightness;
     static int32_t last_brightness_change = 0 ;
     static bool firsttime = true ;
 
@@ -5518,19 +5529,19 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 		}
 		ix++;
 	    }
-	    // rebuilding the page also re-processes the config
 	    w.puts("Rebuilding index but not saving to flash<BR>\n");
+	    process_config(true);
 	    rebuild_main_page();
 	    // no need to rebuild the config page because it generates
 	    // its html at runtime
 	    // register_config_page();
-	    w.puts("<meta http-equiv=refresh content=\"3; URL=/Config\" />\n");
+	    w.puts("<meta http-equiv=refresh content=\"3; URL=/Cfg\" />\n");
 	    return;
 	}
 
 	if (k >= 2 && strcmp(request.query[1], "SAVE") == 0) {
 	    WebPages->renderHttpResponseHeader("text/html", 200);
-	    w.putf("<meta http-equiv=refresh content=\"4; URL=/Config\" />\n");
+	    w.putf("<meta http-equiv=refresh content=\"4; URL=/Cfg\" />\n");
 	    write_config_index(w);
 	    return;
 	}
@@ -5590,8 +5601,8 @@ void rebuild_main_page_local() {
     } else {
         WebPages->addSlider(0, 2, "Enable BestOf 1 or 2", actionProc, SHOW_DEMO_SUBSET, HTML_BESTOF);
     }
-    WebPages->addSlider(0, 8, "Brightness", actionProc, DFL_MATRIX_BRIGHTNESS_LEVEL, HTML_BRIGHT);
-    WebPages->addSlider("Speed",      actionProc, 50, HTML_SPEED);
+    WebPages->addSlider(0, 8, "Brightness", actionProc, current_brightness, HTML_BRIGHT);
+    WebPages->addSlider("Speed",      actionProc, strip_speed, HTML_SPEED);
 
     /*
 	 A button sends a value "1" when pressed (in the web page),
@@ -6037,7 +6048,7 @@ void loop() {
 	//Serial.print((millis() - last_esp32_ping));
 	//Serial.print(" ");
 	//Serial.println(esp32_connected);
-	// If nothing is received after 20 seconds, it can be that the USB connection
+	// If nothing is received after 60 seconds, it can be that the USB connection
 	// died while staying up, or the ESP32 crashed
 	if (((ttyfd < 0) || (millis() - last_esp32_ping) > 60000) && 
 	    esp32_connected) {
