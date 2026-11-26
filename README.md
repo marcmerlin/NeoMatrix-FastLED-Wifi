@@ -1,5 +1,5 @@
-NeoMatrix-FastLED-IR
-====================
+NeoMatrix-FastLED-Wifi
+======================
 This is a combined example code that does neopixel animations _while_ listening for IR commands (given a capable enough chip)
 and while animating a neopixel matrix.
 It is written/tested on ESP8266 and ESP32. It should also work with minimal changes on teensy.
@@ -15,6 +15,17 @@ It uses these libraries
 - https://github.com/hzeller/rpi-rgb-led-matrix + https://github.com/marcmerlin/FastLED_RPIRGBPanel_GFX + https://github.com/marcmerlin/ArduinoOnPc-FastLED-GFX-LEDMatrix (rPI only)
 - https://github.com/adafruit/Adafruit-GFX-Library
 - https://github.com/distrakt/OmEspHelpers
+
+ESP8266 and IR Support Retired 2026/11
+--------------------------------------
+I eventually removed this support because:
+- I hadn't used it in over 5 years
+- there is no reason to ever use an ESP8266 anymore when ESP32-S3 exists
+- IR was fun for a while, but very limited and didn't work well in all lighting conditions
+- Wifi support is obviously far superior and in 2026 I added multi device sync, which is impossible with IR
+
+If you care about IR support, you can sync this last tag before it was removed:
+https://github.com/marcmerlin/NeoMatrix-FastLED-IR/tree/20261125_Last_ESP8266-IR
 
 Hardware Support
 ----------------
