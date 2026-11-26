@@ -3091,24 +3091,16 @@ uint8_t white_test(uint32_t unused) {
 
 // ================================================================================
 
-// demo_map.txt contains a logical demo number (0 to 99 for generated, 100-129 for
-// animated gifs on 32h, or shared animated gifs on 64/96/192h, and 160+ for unshared
-// animated gifs in 64/96/192h)
-// however, at runtime the ESP32 can switch from its own resolution demos
+// demo_map.txt uses direct 1:1 demo_list[] slot numbers (no runtime offsets):
+//   000..099: Generated demos (all configs)
+//   100..119: 24x32-only GIFs (PC 0, ESP8266 DEMO_ARRAY_SIZE = 120)
+//   120..149: Shared >32h animated GIFs (PC 1..5)
+//   150..179: Shared >32h static/scrolling GIFs (PC 1..5)
+//   180..239: 64x64 / 350x12 / 64x96-only GIFs (PC 1..3)
+//   240..479: 128x192-only GIFs (PC 4..5)
 // PANELCONFNUM 0:24x32, 1:64x64 (BM), 2:350x12 (fence), 3:64x96 (Trance), 4:128x192, 5: 128x192 alternate demos
 uint16_t demoidx(uint16_t idx) {
-    if (idx<100) return idx;
-    if (idx>DEMO_ARRAY_SIZE) return 0;
-
-    if (PANELCONFNUM == 0) return idx;
-
-    if (PANELCONFNUM < 4  && idx>219) return 0;
-
-    // panelconf0 has direct mapping to 100, the others start at 120
-    if (PANELCONFNUM < 4) return (idx+20);
-    // 192h demos are 120 to 180 (for 100 to 160) and then jump to 240
-    if (idx < 160) return (idx+20);
-    return (idx+80);
+    return (idx < DEMO_ARRAY_SIZE) ? idx : 0;
 }
 
 Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
@@ -3216,8 +3208,8 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 098 */ { "Camera", call_v4lcapture, 0, NULL },
 /* 099 */ { "Camera Mirror", call_v4lcapture, 1, NULL },
 // Up to here, there is a 1-1 mapping from the ID
-// mheight == 32
-/* 100 */ { "GIF photon"	, GifAnim,  0, NULL }, // mapped to 100
+// mheight == 32 (PC 0)
+/* 100 */ { "GIF photon"	, GifAnim,  0, NULL },
 /* 101 */ { "GIF flower"	, GifAnim,  1, NULL },
 /* 102 */ { "GIF balls"	    	, GifAnim,  2, NULL },
 /* 103 */ { "GIF dance"		, GifAnim,  3, NULL },
@@ -3241,12 +3233,10 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 // to 120 on that platform
 //
 // ESP32 and rPi continue below
-// mheight > 32, shared animated gifs
-// They need to be mapped to a different IDs in the mapping array so
-// that the display size and mapping can be changed at runtime
-// It is however ok to map them to different filenames depending on the
-// backend as long as they are the same name
-/* 120 */ { "GIF fallingcube"	,GifAnim,  0, NULL }, // mapped to 100
+// mheight > 32, shared animated gifs (PC 1..5)
+// It is ok to map them to different filenames depending on the
+// backend as long as they are the same demo
+/* 120 */ { "GIF fallingcube"	,GifAnim,  0, NULL },
 /* 121 */ { "GIF colormesh wave",GifAnim,  1, NULL },
 /* 122 */ { "GIF Michael Jackson",GifAnim,  2, NULL },
 /* 123 */ { "GIF redplasma"	,GifAnim,  3, NULL },
@@ -3275,11 +3265,11 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 146 */ { "", NULL, -1, NULL },
 /* 147 */ { "", NULL, -1, NULL },
 /* 148 */ { "", NULL, -1, NULL },
-/* 149 */ { "", NULL, -1, NULL }, // mapped to 129
-// mheight > 32, shared non animated gifs
-// It is however ok to map them to different filenames depending on the
-// backend as long as they are the same name
-/* 150 */ { "GIF A&B colors balls",  GifAnim,  30, NULL }, // mapped to 130
+/* 149 */ { "", NULL, -1, NULL },
+// mheight > 32, shared non animated gifs (PC 1..5)
+// It is ok to map them to different filenames depending on the
+// backend as long as they are the same demo
+/* 150 */ { "GIF A&B colors balls",  GifAnim,  30, NULL },
 /* 151 */ { "GIF A&B Color Bands",   GifAnim,  31, NULL },
 /* 152 */ { "GIF A&B CBands Heart",  GifAnim,  32, NULL },
 /* 153 */ { "GIF A&B Logo lgrey",    GifAnim,  33, NULL },
@@ -3309,10 +3299,8 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 177 */ { "", NULL,  57, NULL },
 /* 178 */ { "", NULL,  58, NULL },
 /* 179 */ { "", NULL,  59, NULL },
-// GIFs from here are mheight == 96, assigned to 60
-// Other resolution will also be assigned from the same index
-// so that some gif gets displayed, even if it's the wrong one.
-/* 180 */ { "GIF net"		,	 GifAnim, 60, NULL }, // mapped to 160
+// GIFs from here are mheight == 64/96 (PC 1..3), animgif 60..81
+/* 180 */ { "GIF net"		,	 GifAnim, 60, NULL },
 /* 181 */ { "GIF colorstar"	,	 GifAnim, 61, NULL },
 /* 182 */ { "GIF circlesmoke"	,	 GifAnim, 62, NULL },
 /* 183 */ { "GIF waterdrop"	,	 GifAnim, 63, NULL },
@@ -3333,7 +3321,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 198 */ { "GIF spinningpattern",	 GifAnim, 78, NULL },
 /* 199 */ { "GIF spacetime"	,	 GifAnim, 79, NULL },
 /* 200 */ { "GIF circleslices"	,	 GifAnim, 80, NULL },
-/* 201 */ { "GIF heartTunnel"	,	 GifAnim, 81, NULL }, // mapped to 181
+/* 201 */ { "GIF heartTunnel"	,	 GifAnim, 81, NULL },
 /* 202 */ { "", NULL, -1, NULL },
 /* 203 */ { "", NULL, -1, NULL },
 /* 204 */ { "", NULL, -1, NULL },
@@ -3371,9 +3359,10 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 236 */ { "", NULL, -1, NULL },
 /* 237 */ { "", NULL, -1, NULL },
 /* 238 */ { "", NULL, -1, NULL },
-/* 239 */ { "", NULL, -1, NULL }, // 119
+/* 239 */ { "", NULL, -1, NULL },
 
-/* 240 */ { "GIF abstract colorful",	 GifAnim, 120, NULL }, // mapped to 160
+// 128x192-only GIFs (PC 4..5), animgif 120..359
+/* 240 */ { "GIF abstract colorful",	 GifAnim, 120, NULL },
 /* 241 */ { "GIF Aki5PC6 Running",	 GifAnim, 121, NULL },
 /* 242 */ { "GIF dancing lady",		 GifAnim, 122, NULL },
 /* 243 */ { "GIF GirlSexyAnimateddance", GifAnim, 123, NULL },
@@ -3393,7 +3382,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 257 */ { "GIF green hal9000",	 GifAnim, 137, NULL },
 /* 258 */ { "GIF bird dance",		 GifAnim, 138, NULL },
 /* 259 */ { "GIF concentric lights",	 GifAnim, 139, NULL },
-/* 260 */ { "GIF spiral pentagon dance", GifAnim, 140, NULL }, // 180
+/* 260 */ { "GIF spiral pentagon dance", GifAnim, 140, NULL },
 /* 261 */ { "GIF double stargate",	 GifAnim, 141, NULL },
 /* 262 */ { "GIF RGB smirout",		 GifAnim, 142, NULL },
 /* 263 */ { "GIF inca spiralin",	 GifAnim, 143, NULL },
@@ -3413,7 +3402,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 277 */ { "GIF green zoomout lasers",	 GifAnim, 157, NULL },
 /* 278 */ { "GIF BW spiral out",	 GifAnim, 158, NULL },
 /* 279 */ { "GIF starship shooting",	 GifAnim, 159, NULL },
-/* 280 */ { "GIF blue smoke out",	 GifAnim, 160, NULL }, // mapped to 200
+/* 280 */ { "GIF blue smoke out",	 GifAnim, 160, NULL },
 /* 281 */ { "GIF red jacket dancer",	 GifAnim, 161, NULL },
 /* 282 */ { "GIF white grey smoke",	 GifAnim, 162, NULL },
 /* 283 */ { "GIF flowers spinout",	 GifAnim, 163, NULL },
@@ -3433,7 +3422,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 297 */ { "GIF flower petals",	 GifAnim, 177, NULL },
 /* 298 */ { "GIF eatme",		 GifAnim, 178, NULL },
 /* 299 */ { "GIF sparkling spiralin",	 GifAnim, 179, NULL },
-/* 300 */ { "GIF spingout RGB",		 GifAnim, 180, NULL }, // 220
+/* 300 */ { "GIF spingout RGB",		 GifAnim, 180, NULL },
 /* 301 */ { "GIF green cube mobius",	 GifAnim, 181, NULL },
 /* 302 */ { "GIF 3D green wheel ridge",	 GifAnim, 182, NULL },
 /* 303 */ { "GIF colorspiral zoomout",	 GifAnim, 183, NULL },
@@ -3453,7 +3442,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 317 */ { "GIF pink flaming circle",	 GifAnim, 197, NULL },
 /* 318 */ { "GIF center moving spiral",	 GifAnim, 198, NULL },
 /* 319 */ { "GIF hypnotoad",		 GifAnim, 199, NULL },
-/* 320 */ { "GIF pizza zoomin",		 GifAnim, 200, NULL }, // mapped to 240
+/* 320 */ { "GIF pizza zoomin",		 GifAnim, 200, NULL },
 /* 321 */ { "GIF RGB spiralin",		 GifAnim, 201, NULL },
 /* 322 */ { "GIF bluebee zoomin",	 GifAnim, 202, NULL },
 /* 323 */ { "GIF green neutron star",	 GifAnim, 203, NULL },
@@ -3473,7 +3462,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 337 */ { "GIF color marble",		 GifAnim, 217, NULL },
 /* 338 */ { "GIF passionfruit zoomout",	 GifAnim, 218, NULL },
 /* 339 */ { "GIF I am drugs",		 GifAnim, 219, NULL },
-/* 340 */ { "GIF smileys spinout",	 GifAnim, 220, NULL }, // mapped to 260
+/* 340 */ { "GIF smileys spinout",	 GifAnim, 220, NULL },
 /* 341 */ { "GIF flyin cavern",		 GifAnim, 221, NULL },
 /* 342 */ { "GIF mario mushroom dance",	 GifAnim, 222, NULL },
 /* 343 */ { "GIF baby pig fall",	 GifAnim, 223, NULL },
@@ -3493,7 +3482,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 357 */ { "GIF bluelady smoke",	 GifAnim, 237, NULL },
 /* 358 */ { "GIF sailor moon",		 GifAnim, 238, NULL },
 /* 359 */ { "GIF sailor moon2",          GifAnim, 239, NULL },
-/* 360 */ { "GIF eye",			 GifAnim, 240, NULL }, // mapped to 280
+/* 360 */ { "GIF eye",			 GifAnim, 240, NULL },
 /* 361 */ { "GIF blue shark dance",	 GifAnim, 241, NULL },
 /* 362 */ { "GIF blue dancer",		 GifAnim, 242, NULL },
 /* 363 */ { "GIF snoopdog dance",	 GifAnim, 243, NULL },
@@ -3507,7 +3496,6 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 371 */ { "Trance no Microphone", GifAnim, 251, NULL },
 /* 372 */ { "TR Trance", GifAnim, 252, NULL },
 /* 373 */ { "Tiesto Trance", GifAnim, 253, NULL },
-// mapped to 293, auto stored in DEMO_LAST_IDX
 /* 374 */ { "Superstrings",          GifAnim, 254, NULL },
 /* 375 */ { "", NULL, 255, NULL },
 /* 376 */ { "", NULL, 256, NULL },
@@ -3546,7 +3534,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 407 */ { "GIF Aly & Fila Logo",   GifAnim, 287, NULL },
 /* 408 */ { "GIF Aname",             GifAnim, 288, NULL },
 /* 409 */ { "GIF Andrew Rayel",      GifAnim, 289, NULL },
-/* 410 */ { "GIF Andy Moor",         GifAnim, 290, NULL }, // deno 330
+/* 410 */ { "GIF Andy Moor",         GifAnim, 290, NULL },
 /* 411 */ { "GIF Astrix",            GifAnim, 291, NULL },
 /* 412 */ { "GIF ATB",               GifAnim, 292, NULL },
 /* 413 */ { "GIF AvB",               GifAnim, 293, NULL },
@@ -3556,7 +3544,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 417 */ { "GIF Blur",              GifAnim, 297, NULL },
 /* 418 */ { "GIF Bryan Kearney",     GifAnim, 298, NULL },
 /* 419 */ { "GIF Ciaran McCauley",   GifAnim, 299, NULL },
-/* 420 */ { "GIF Cold Blue",         GifAnim, 300, NULL }, // demo 340
+/* 420 */ { "GIF Cold Blue",         GifAnim, 300, NULL },
 /* 421 */ { "GIF Cosmic Gate",       GifAnim, 301, NULL },
 /* 422 */ { "GIF Craig Connelly",    GifAnim, 302, NULL },
 /* 423 */ { "GIF Crystal Method",    GifAnim, 303, NULL },
@@ -3566,7 +3554,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 427 */ { "GIF Eric Prydz",        GifAnim, 307, NULL },
 /* 428 */ { "GIF FactorB",           GifAnim, 308, NULL },
 /* 429 */ { "GIF Ferry Corsten",     GifAnim, 309, NULL },
-/* 430 */ { "GIF Ferry Tayle",       GifAnim, 310, NULL }, // demo 350
+/* 430 */ { "GIF Ferry Tayle",       GifAnim, 310, NULL },
 /* 431 */ { "GIF Gareth Emery",      GifAnim, 311, NULL },
 /* 432 */ { "GIF Genix",             GifAnim, 312, NULL },
 /* 433 */ { "GIF Giuseppe",          GifAnim, 313, NULL },
@@ -3576,7 +3564,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 437 */ { "GIF JES",               GifAnim, 317, NULL },
 /* 438 */ { "GIF JOC",               GifAnim, 318, NULL },
 /* 439 */ { "GIF Johan Gielen",      GifAnim, 319, NULL },
-/* 440 */ { "GIF John 00 Flemming",  GifAnim, 320, NULL }, // demo 360
+/* 440 */ { "GIF John 00 Flemming",  GifAnim, 320, NULL },
 /* 441 */ { "GIF Judge Jules",       GifAnim, 321, NULL },
 /* 442 */ { "GIF Khromata",          GifAnim, 322, NULL },
 /* 443 */ { "GIF Lange",             GifAnim, 323, NULL },
@@ -3586,7 +3574,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 447 */ { "GIF Marlo",             GifAnim, 327, NULL },
 /* 448 */ { "GIF MIKE Push",         GifAnim, 328, NULL },
 /* 449 */ { "GIF Miyuki",            GifAnim, 329, NULL },
-/* 450 */ { "GIF Monique",           GifAnim, 330, NULL }, // demo 370
+/* 450 */ { "GIF Monique",           GifAnim, 330, NULL },
 /* 451 */ { "GIF Nifra",             GifAnim, 331, NULL },
 /* 452 */ { "GIF Nilsix",            GifAnim, 332, NULL },
 /* 453 */ { "GIF Orjan Nilsen",      GifAnim, 333, NULL },
@@ -3596,7 +3584,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 457 */ { "GIF RAM",               GifAnim, 337, NULL },
 /* 458 */ { "GIF RDR Logo",          GifAnim, 338, NULL },
 /* 459 */ { "GIF Reality Test",      GifAnim, 339, NULL },
-/* 460 */ { "GIF Richard Durand",    GifAnim, 340, NULL }, // demo 380
+/* 460 */ { "GIF Richard Durand",    GifAnim, 340, NULL },
 /* 461 */ { "GIF Rinaly",            GifAnim, 341, NULL },
 /* 462 */ { "GIF Roger_Shah",        GifAnim, 342, NULL },
 /* 463 */ { "GIF RubenDeRonde",      GifAnim, 343, NULL },
@@ -3606,7 +3594,7 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 467 */ { "GIF Sony",              GifAnim, 347, NULL },
 /* 468 */ { "GIF Susana",            GifAnim, 348, NULL },
 /* 469 */ { "GIF Talla-2XLC",        GifAnim, 349, NULL },
-/* 470 */ { "GIF Thrillseekers",     GifAnim, 350, NULL }, // demo 390
+/* 470 */ { "GIF Thrillseekers",     GifAnim, 350, NULL },
 /* 471 */ { "GIF Triode",            GifAnim, 351, NULL },
 /* 472 */ { "GIF Ulrich",	           GifAnim, 352, NULL },
 /* 473 */ { "GIF Vini Vici",         GifAnim, 353, NULL },
@@ -3614,9 +3602,9 @@ Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 475 */ { "GIF Will Atkinson",     GifAnim, 355, NULL },
 /* 476 */ { "GIF Xijaro Anthony",    GifAnim, 356, NULL },
 /* 477 */ { "GIF Xijaro n Pitch",    GifAnim, 357, NULL },
-/* 478 */ { "GIF Yoji Biomehanika",  GifAnim, 358, NULL }, // demo 398
+/* 478 */ { "GIF Yoji Biomehanika",  GifAnim, 358, NULL },
 // Last, do not move/resort
-/* 479 */ { "GIF Armin Logo",	     GifAnim, 359, NULL }, // mapped to 399, on for earlier demos to work
+/* 479 */ { "GIF Armin Logo",	     GifAnim, 359, NULL }, // on for earlier demos to work
     // mapping is the index number in demo_map.txt to account for
     // demos for multiple platforms that share the same slot numbers
     // If you add elements past 479, please update DEMO_ARRAY_SIZE
@@ -5495,10 +5483,6 @@ void read_config_index() {
     int d32, d64, d96bm, d96, d192, d192b;
     int dmap;
     char pathname[] = FS_PREFIX "/demo_map.txt";
-    // have we read the firstline yet?
-    bool secondline = false;
-    // does the config file support the new 6 demo configs (instead of 5)?
-    bool newformat = true;
 
     CFG_LAST_INDEX = 0;
 
@@ -5546,18 +5530,6 @@ void read_config_index() {
 	    #endif
 	    continue;
 	}
-        if (!secondline && dmap != 0) {
-            secondline = true;
-            // old format is 0 0 0 0 1 291 001. If we read 0001 it means we're missing the d192b column
-            if (dmap == 1) {
-                newformat = false;
-                Serial.println(">>> Warning: demo_map.txt is old format that is missing d192b");
-            }
-        }
-        if (! newformat) {
-            dmap = d192b;
-            d192b = 0;
-        }
 	if (index >= DEMO_ARRAY_SIZE || dmap < 0 || dmap >= DEMO_ARRAY_SIZE || demoidx(dmap) >= DEMO_ARRAY_SIZE) {
 	    Serial.print("Skipping out-of-range config line index=");
 	    Serial.print(index); Serial.print(" dmap="); Serial.println(dmap);
