@@ -1778,8 +1778,8 @@ void panOrBounce (int16_t *x, int16_t *y, uint16_t sizeX, uint16_t sizeY, bool r
 	//xfc = constrain(xfc + random(-1, 2), 3, 16);
 	//yfc = constrain(yfc + random(-1, 2), 3, 16);
 	// Better adjust speed to the difference between the object size and screen size
-	xfc = constrain(xfc + random(-1, 2), mmin(diffX/8, 10), mmin(diffX/6, mw/6));
-	yfc = constrain(yfc + random(-1, 2), mmin(diffY/8, 10), mmin(diffY/6, mh/6));
+	xfc = constrain(xfc + random(-1, 2), mmax(1, mmin(diffX/8, 10)), mmax(1, mmin(diffX/6, mw/6)));
+	yfc = constrain(yfc + random(-1, 2), mmax(1, mmin(diffY/8, 10)), mmax(1, mmin(diffY/6, mh/6)));
     }
 
     //printf("x: %d (xf:%d) mw: %d (sX: %d, diffX: %d, maxXf: %d), y: %d (yf:%d) mh: %d (sY: %d, diffY: %d, maxYf %d)\n", *x, xf, mw, sizeX, diffX, maxXf, *y, yf, mh, sizeY, diffY, maxYf);
@@ -2438,6 +2438,7 @@ uint8_t GifAnim(uint32_t idx) {
     uint8_t repeat = 1;
     static uint16_t scrollx = 0;
     static uint16_t scrolly = 0;
+    static int16_t base_offy = 0;
     extern int OFFSETX;
     extern int OFFSETY;
     extern int FACTY;
@@ -2469,6 +2470,7 @@ uint8_t GifAnim(uint32_t idx) {
         #endif
         OFFSETX = animgif[idx].offx;
         OFFSETY = animgif[idx].offy;
+        base_offy = OFFSETY;
         FACTX =   animgif[idx].factx;
         FACTY =   animgif[idx].facty;
         scrollx = animgif[idx].scrollx;
@@ -2492,6 +2494,14 @@ uint8_t GifAnim(uint32_t idx) {
             // Shrink 128x192 animated GIFs by 1.5 in the Y axis and offset slightly to center
             FACTY = (FACTY * 2 + 1) / 3;
             OFFSETY = (OFFSETY * 2) / 3 - 2;
+            base_offy = OFFSETY;
+        } else if (mh == 128 && scrolly >= 170) {
+            // Shrink tall 128x192 pictures by 1.5 in Y (192 * 7 / 10 = 134 px tall) to fit 128x128
+            // and limit Y scroll to 3 px (panOrBounce requires sizeY - mh > 2)
+            FACTY = (FACTY * 2 + 1) / 3;
+            base_offy = -1; // with y in [-3..0], OFFSETY pans [-4..-1], centering 134px on 128px
+            OFFSETY = base_offy;
+            scrolly = mh + 3;
         }
 
         // initialize x/y by sending the reset flag
@@ -2505,7 +2515,7 @@ uint8_t GifAnim(uint32_t idx) {
             // Get back an x and y to use for offset display
             panOrBounce(&x, &y, scrollx, scrolly);
             OFFSETX = animgif[idx].offx + x;
-            OFFSETY = animgif[idx].offy + y;
+            OFFSETY = base_offy + y;
             matrix->clear();
             //Serial.print(x);
             //Serial.print(" ");
@@ -2513,7 +2523,7 @@ uint8_t GifAnim(uint32_t idx) {
         }
     } else if (scrollx || scrolly) {
         OFFSETX = 0;
-        OFFSETY = 0;
+        OFFSETY = (mh == 128 && animgif[idx].scrolly >= 170) ? -2 : 0;
     }
     // sav_loop may or may not run show() depending on whether
     // it's time to decode the next frame. If it did not, wait here to
