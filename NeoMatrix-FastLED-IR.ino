@@ -3939,36 +3939,17 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
     Serial.println(MATRIX_LOOP);
     Serial.println();
     #ifndef ARDUINOONPC
-        Serial.println();
+	Serial.printf("\r\n|D:%3d\r\n", MATRIX_DEMO);
 	Serial.flush();
-	Serial.printf("|D:%3d\r\n", MATRIX_DEMO);
-	Serial.flush();
-        // this is still being lost...
 
         #ifdef WIFI
             if (!WIFI_SLAVE_MODE) {
                 String demo_str = String(MATRIX_DEMO);
                 send_to_slaves(demo_str.c_str());
             }
-        #endif
 
-        // So we print a 2nd time.
-        Serial.println("Second direct mapped in case first got lost");
-	Serial.flush();
-        // and this one still gets lost on the master, at times.
-	Serial.printf("|D:%3d\r\n", MATRIX_DEMO);
-	Serial.flush();
-
-        #ifdef WIFI
-        // We changed the current demo, update the selection in the big dropdown
-        rebuild_main_page();
-
-        // So we print a 3rd time
-        Serial.println("Third direct mapped in case first got lost");
-	Serial.flush();
-        // and this one still gets lost on the master, at times.
-	Serial.printf("|D:%3d\r\n", MATRIX_DEMO);
-	Serial.flush();
+            // We changed the current demo, update the selection in the big dropdown
+            rebuild_main_page();
         #endif
     #endif
 
@@ -4094,8 +4075,7 @@ void change_brightness(int8_t change, bool absolute=false) {
     Serial.print(rgbpanel_brightness);
     Serial.print(" / neomatrix value: ");
     Serial.println(matrix_brightness);
-    Serial.print("|B:");
-    Serial.println(brightness);
+    Serial.printf("\r\n|B:%d\r\n", brightness);
 #ifdef WIFI
     Serial.flush();
     // We changed the current brightness, update the selection in the big dropdown
@@ -4133,10 +4113,7 @@ void change_speed(int8_t change, bool absolute=false) {
 	strip_speed = constrain(strip_speed + change, 1, 100);
     }
     Serial.println(strip_speed);
-    Serial.print("|S:");
-    char buf[4];
-    sprintf(buf, "%3d", strip_speed);
-    Serial.println(buf);
+    Serial.printf("\r\n|S:%3d\r\n", strip_speed);
 #ifdef WIFI
     Serial.flush();
     // We changed the current speed, update the selection in the big dropdown
@@ -4326,6 +4303,7 @@ void Serial_Handler() {
 		    // same buffer. The good news is that arduino emulation sends all characters on a line all at once
 		    // so this reduces the race. Also, this is really meant to be used for debugging when most of the
 		    // time the ESP32 isn't even plugged in, so there will be no race.
+		    if (readchar == '\r') goto endserial;
 		    if (readchar == '\n' ) {
 			ptr[0] = readchar;
 			ptr[1] = 0;
@@ -4777,13 +4755,13 @@ void actionProc(const char *pageName, const char *parameterName, int value, int 
     case HTML_RESTARTPI:
 	if (!value) break;
 	Serial.println("Restart PI pressed");
-	Serial.println("|RS");
+	Serial.printf("\r\n|RS\r\n");
 	break;
 
     case HTML_REBOOTPI:
 	if (!value) break;
 	Serial.println("Reboot PI pressed");
-	Serial.println("|RB");
+	Serial.printf("\r\n|RB\r\n");
 	break;
 
     case HTML_REBOOTESP32:
@@ -4801,14 +4779,14 @@ void actionProc(const char *pageName, const char *parameterName, int value, int 
     case HTML_ROTATE_TEXT:
 	Serial.print("Rotate Text on/off: ");
 	Serial.println(value);
-	if (value) Serial.println("|zz"); else Serial.println("|ZZ");
+	Serial.printf(value ? "\r\n|zz\r\n" : "\r\n|ZZ\r\n");
 	ROTATE_TEXT = value;
 	break;
 
     case HTML_SCROLL_IMAGE:
 	Serial.print("Scroll Image on/off: ");
 	Serial.println(value);
-	if (value) Serial.println("|yy"); else Serial.println("|YY");
+	Serial.printf(value ? "\r\n|yy\r\n" : "\r\n|YY\r\n");
 	SCROLL_IMAGE = value;
 	break;
 
@@ -4916,8 +4894,7 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 	if (k >= 2 && strcmp(request.query[0], "text") == 0) {
 	    WebPages->renderHttpResponseHeader("text/plain", 200);
 	    DISPLAYTEXT = request.query[1];
-	    Serial.print("|T:");
-	    Serial.println(DISPLAYTEXT);
+	    Serial.printf("\r\n|T:%s\r\n", DISPLAYTEXT.c_str());
 	    matrix_change(DEMO_TEXT_INPUT, false, 10);
 	    w.puts(DISPLAYTEXT.c_str());
 	    return;
@@ -4938,8 +4915,7 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 		//Serial.println(DISPLAYTEXT);
 		ix++;
 	    }
-	    Serial.print("|T:");
-	    Serial.println(DISPLAYTEXT);
+	    Serial.printf("\r\n|T:%s\r\n", DISPLAYTEXT.c_str());
 	    matrix_change(DEMO_TEXT_INPUT, false, 1);
 	    //w.puts("<meta http-equiv=refresh content=\"6; URL=/Text\" /><BR>\n");
 	    w.puts("Str: ");
@@ -5539,6 +5515,7 @@ void loop() {
 
 	uint16_t readcnt = 512;
 	while (readcnt-- && (rdlen = read(ttyfd, &s, 1)) > 0) {
+	    if (s == '\r') continue;
 	    if (s == '\n' ) {
 		ptr[0] = s;
 		ptr[1] = 0;
@@ -5581,15 +5558,7 @@ void showip() {
     #endif
     String serial_text = DISPLAYTEXT;
     serial_text.replace("\n", "\\");
-    Serial.print("|I:");
-    Serial.println(serial_text);
-    // Bug, I've seen this happen with hostname "Spare"
-    // ESP> |I:192.168.205.205
-    // SpareSlave got matrix_change code 91, switching to index 91, mapped to matrix demo 91  / demoidx map: 91) (Web Text Input) loop 8
-    Serial.flush();
-    Serial.println();
-    Serial.flush();
-    Serial.println("-");
+    Serial.printf("\r\n|I:%s\r\n", serial_text.c_str());
     Serial.flush();
     // change ESP32 because we want it to sync to other ESP32s slaves and they show their IPs too
     matrix_change(DEMO_TEXT_INPUT, false, 8);
