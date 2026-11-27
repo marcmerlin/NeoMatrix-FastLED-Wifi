@@ -188,6 +188,36 @@ bool SHOW_LAST_FPS = false;
 
 String DISPLAYTEXT="00,00,0100,0,1,Hello\nWorld";
 
+#ifdef WIFI
+#include <stdarg.h>
+#define WEB_ERR_MAX 12
+#define WEB_ERR_LEN 112
+char web_errors[WEB_ERR_MAX][WEB_ERR_LEN];
+uint8_t web_error_count = 0;
+uint16_t web_error_overflow = 0;
+
+void __attribute__((format(printf, 1, 2))) web_add_error(const char *fmt, ...) {
+    char buf[WEB_ERR_LEN];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    buf[sizeof(buf) - 1] = '\0';
+    for (uint8_t i = 0; i < web_error_count; i++) {
+        if (strcmp(web_errors[i], buf) == 0) return;
+    }
+    if (web_error_count < WEB_ERR_MAX) {
+        strncpy(web_errors[web_error_count], buf, WEB_ERR_LEN - 1);
+        web_errors[web_error_count][WEB_ERR_LEN - 1] = '\0';
+        web_error_count++;
+    } else {
+        web_error_overflow++;
+    }
+}
+#else
+static inline void __attribute__((format(printf, 1, 2))) web_add_error(const char *, ...) {}
+#endif
+
 // Compute how many GIFs have been defined (called in setup)
 uint16_t GIF_CNT = 0;
 
@@ -2485,6 +2515,7 @@ uint8_t GifAnim(uint32_t idx) {
                 Serial.print(">>>> ERROR: NO GIF for index ");
                 Serial.print(idx);
                 Serial.println(". Putting default one... <<<<");
+                web_add_error("NULL GIF path for animgif[%u] (demo %u)", idx, MATRIX_DEMO);
             }
             path = animgif[1].path;
         }
@@ -2507,7 +2538,11 @@ uint8_t GifAnim(uint32_t idx) {
         // initialize x/y by sending the reset flag
         panOrBounce(&x, &y, scrollx, scrolly, true);
         // exit if the gif animation couldn't get setup.
-        if (sav_newgif(path)) return 0;
+        if (sav_newgif(path)) {
+            web_add_error("GIF not found: %s (demo %u)", path, MATRIX_DEMO);
+            MATRIX_LOOP = 1; // avoid repeating open-error 999 times when esp32_connected
+            return 0;
+        }
     }
 
     if (SCROLL_IMAGE) {
@@ -3874,6 +3909,7 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
 	if (demo < 0 || demo >= DEMO_ARRAY_SIZE) {
 	    Serial.print(" ERROR: out of range directmap demo ");
 	    Serial.println(demo);
+	    web_add_error("Out-of-range directmap demo %d (max %u)", demo, DEMO_ARRAY_SIZE - 1);
 	    demo = 0;
 	}
 	MATRIX_DEMO = demo;
@@ -3900,6 +3936,7 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
 	    do {
 		if (++checked > DEMO_LAST_IDX + 3) {
 		    Serial.println(" ERROR: no enabled demo in current subset!");
+		    web_add_error("No enabled demo in subset %u (panel conf %u)", SHOW_DEMO_SUBSET, PANELCONFNUM);
 		    MATRIX_DEMO = 0;
 		    break;
 		}
@@ -4002,6 +4039,7 @@ void Matrix_Handler() {
     if (! demo_entry.func) {
 	Serial.print(">>> ERROR: No demo for ");
 	Serial.println(MATRIX_DEMO);
+	web_add_error("NULL demo func for demo %u", MATRIX_DEMO);
 	matrix_change(DEMO_NEXT);
 	goto exit;
     }
@@ -5030,6 +5068,18 @@ void rebuild_main_page_local() {
             w.puts(RPI_IP.toString().c_str());
             w.puts("<BR>\n");
         }
+        if (web_error_count > 0) {
+            w.puts("<div style=\"color:#c00;background:#fee;border:2px solid #c00;padding:6px;margin:6px 0;font-weight:bold;\">\n");
+            for (uint8_t i = 0; i < web_error_count; i++) {
+                w.puts("ERROR: ");
+                w.puts(web_errors[i], true);
+                w.puts("<BR>\n");
+            }
+            if (web_error_overflow > 0) {
+                w.putf("... and %u more error(s) (check serial log)<BR>\n", web_error_overflow);
+            }
+            w.puts("</div>\n");
+        }
     });
     WebPages->addSelect("Demo Mode", actionProc, PANELCONFNUM, HTML_DEMOLIST_CHOICE);
     for (uint16_t i=0; i < CONFIGURATIONS; i++) {
@@ -5242,6 +5292,13 @@ void setup_html() {
 
 void read_config_index() {
     uint16_t index = 0;
+    uint16_t total_rows = 0;
+    uint16_t undef_cnt = 0;
+    uint16_t first_undef_idx = 0;
+    int first_undef_dmap = 0;
+    uint16_t oor_cnt = 0;
+    uint16_t first_oor_idx = 0;
+    int first_oor_dmap = 0;
     // Demo enabled for 24x32, 64x64 (BM), 64x96 (BM), 64x96 (Trance), 128x192
     // 1: enables, 3 enables demo and adds to BestOf1 selection, 5 enable + BestOf2
     int d32, d64, d96bm, d96, d192, d192b;
@@ -5276,8 +5333,11 @@ void read_config_index() {
     #ifdef FSOSPIFFS
 				    , "r"
     #endif
-					    ) ) Serial.println("Error opening demo_map.txt");
-    while (file.available()) {
+					    ) ) {
+	Serial.println("Error opening demo_map.txt");
+	web_add_error("Failed to open %s", pathname);
+    }
+    while (file && file.available()) {
 	String line = file.readStringUntil('\n');
         // d32 d64 d96bm d96 d192 d192b dmap sortpos (last column used only for resorting the file)
 	scanret = sscanf(line.c_str(), "%d %d %d %d %d %d %d", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap);
@@ -5290,7 +5350,10 @@ void read_config_index() {
 	    #endif
 	    continue;
 	}
+	total_rows++;
 	if (index >= DEMO_ARRAY_SIZE || dmap < 0 || dmap >= DEMO_ARRAY_SIZE) {
+	    if (oor_cnt == 0) { first_oor_idx = index; first_oor_dmap = dmap; }
+	    oor_cnt++;
 	    Serial.print("Skipping out-of-range config line index=");
 	    Serial.print(index); Serial.print(" dmap="); Serial.println(dmap);
 	    continue;
@@ -5303,7 +5366,10 @@ void read_config_index() {
 	demo_mapping[index].enabled[3] = d96;
 	demo_mapping[index].enabled[4] = d192;
 	demo_mapping[index].enabled[5] = d192b;
-	if ((demo_list[demoidx(dmap)].name == NULL || demo_list[demoidx(dmap)].name[0] == '\0') && (d32+d64+d96bm+d96+d192+d192b)) {
+	if ((demo_list[demoidx(dmap)].name == NULL || demo_list[demoidx(dmap)].name[0] == '\0' || demo_list[demoidx(dmap)].func == NULL) && (d32+d64+d96bm+d96+d192+d192b)) {
+	    memset(demo_mapping[index].enabled, 0, sizeof(demo_mapping[index].enabled));
+	    if (undef_cnt == 0) { first_undef_idx = index; first_undef_dmap = dmap; }
+	    undef_cnt++;
 	    Serial.print("Error ");
 	    Serial.print(index++);
 	    Serial.print(" is mapped to an undefined demo ");
@@ -5355,13 +5421,29 @@ void read_config_index() {
 	Serial.print(pathname);
 	Serial.println(" ******\n\n");
 	Serial.flush();
+	web_add_error("%s has 0 valid entries (empty/corrupt)", pathname);
 	delay(5000);
+    } else if (total_rows != DEMO_ARRAY_SIZE) {
+	Serial.print("**** WARNING: ");
+	Serial.print(pathname);
+	Serial.print(" has ");
+	Serial.print(total_rows);
+	Serial.print(" entries, expected ");
+	Serial.print(DEMO_ARRAY_SIZE);
+	Serial.println(" (stale demo_map.txt? run 'make ffat') ****");
+	web_add_error("demo_map.txt size mismatch: %u rows vs DEMO_ARRAY_SIZE=%u (run make ffat?)", total_rows, DEMO_ARRAY_SIZE);
+    }
+    if (undef_cnt > 0) {
+	web_add_error("demo_map.txt: %u NULL/undefined demo(s) enabled (first: idx %u -> demo %d)", undef_cnt, first_undef_idx, first_undef_dmap);
+    }
+    if (oor_cnt > 0) {
+	web_add_error("demo_map.txt: %u out-of-range line(s) (first: idx %u dmap %d)", oor_cnt, first_oor_idx, first_oor_dmap);
     }
 
     #ifdef ARDUINOONPC
     fclose(file);
     #else
-    file.close();
+    if (file) file.close();
     #endif
     process_config(true);
 }
@@ -5397,6 +5479,7 @@ void write_config_index(OmXmlWriter &w) {
     if (! (file = FSO.open(pathname, FILE_WRITE)) ) {
 	Serial.println("Error creating demo_map.txt");
 	w.putf("Error creating demo_map.txt, go to FS tab and restore the previous file<BR>");
+	web_add_error("Failed to create/save %s", pathname);
 	return;
     }
 
@@ -5801,6 +5884,7 @@ void setup() {
     if (DEMO_CNT == 0) {
       // Allow web server to run, create/save rename files to make sure demos exist
       Serial.println("No demos, cannot proceed. Starting web server to fix if possible, reboot when fixed");
+      web_add_error("FATAL: 0 demos enabled for panel conf %u - web rescue mode", PANELCONFNUM);
       #ifdef WIFI
       while (1) { wifi_loop(); delay(10); }
       #elif defined(ARDUINOONPC)
@@ -5852,10 +5936,14 @@ void setup() {
     // this should be fixed/set by build_opt.h, without needing to patch the core source anymore
     #if ARDUINO > 10811
         Serial.printf("Arduino Stack was set to %d bytes\r\n", getArduinoLoopTaskStackSize());
-        if (getArduinoLoopTaskStackSize() < 9000) Serial.println(">>>> NOT ENOUGH STACK, fix cores/esp32/main.cpp to have '#define ARDUINO_LOOP_STACK_SIZE 16384' or make sure source tree has build_opt.h with '-DARDUINO_LOOP_STACK_SIZE=16384' <<<");
+        if (getArduinoLoopTaskStackSize() < 9000) {
+            Serial.println(">>>> NOT ENOUGH STACK, fix cores/esp32/main.cpp to have '#define ARDUINO_LOOP_STACK_SIZE 16384' or make sure source tree has build_opt.h with '-DARDUINO_LOOP_STACK_SIZE=16384' <<<");
+            web_add_error("CRITICAL: Loop stack %u B < 9000 (check build_opt.h)", (unsigned)getArduinoLoopTaskStackSize());
+        }
         Serial.printf("Setup() - Free Stack Space: %d\r\n", uxTaskGetStackHighWaterMark(NULL));
         if (uxTaskGetStackHighWaterMark(NULL) < 4000) {
             Serial.println(">>>> NOT ENOUGH STACK, fix cores/esp32/main.cpp to have '#define ARDUINO_LOOP_STACK_SIZE 16384' or make sure source tree has build_opt.h with '-DARDUINO_LOOP_STACK_SIZE=16384' <<<");
+            web_add_error("CRITICAL: Low free stack %u B < 4000 (risk of crash)", (unsigned)uxTaskGetStackHighWaterMark(NULL));
             delay(5000);
         }
     #else
