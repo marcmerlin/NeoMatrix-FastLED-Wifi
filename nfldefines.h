@@ -5,20 +5,21 @@
 #define LED_LENGTH 70
 
 #ifdef ESP32
-    // the demo array is too long for smartmatrix to work reliably on
-    // ESP32 with PSRAM, and we don't use that output, so turn it off.
-    #pragma message "Framebuffer only mode, Disabling SmartMatrix output"
-    #define FRAMEBUFFER
-    // Now we really use ESP32 as wifi bridge no matter what
     #define WIFI
-    #ifdef BOARD_HAS_PSRAM
-        #pragma message "PSRAM and WIFI enabled"
+    #if defined(ARDUINO_ADAFRUIT_MATRIXPORTAL_ESP32S3)
+	#pragma message "Adafruit S3 Matrixportal selecting GFXDISPLAY_M350BY12"
+	#define GFXDISPLAY_M350BY12
     #else
-	#if 0
-	    #pragma message "PSRAM disabled, so WIFI disabled too"
+	// the demo array is too long for smartmatrix to work reliably on
+	// ESP32 with PSRAM, and we don't use that output, so turn it off.
+	#pragma message "Framebuffer only mode, Disabling SmartMatrix output"
+	#define FRAMEBUFFER
+	// Now we really use ESP32 as wifi bridge no matter what
+	#ifdef BOARD_HAS_PSRAM
+	    #pragma message "PSRAM and WIFI enabled"
 	#else
-	    // There isn't enough RAM to do Wifi with all the demos I have
-	    #pragma message "WIFI without PSRAM, disabled SmartMatrix output"
+	    // Depending on backend (FRAMEBUFFER is fine), there may not be enough RAM left
+	    #pragma message "WIFI without PSRAM"
 	#endif
     #endif
 #endif
@@ -101,16 +102,14 @@ uint8_t led_brightness = 64;
     // No LED strip on rPi, but good to run the code on linux to exercise compiler warnings (and ASAN)
     #ifndef RPI
 	uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 5;
-	// You can enable this on ArduinoONPC (linux) for debugging LED trip bugs
+	// You can enable this on ArduinoONPC (linux) for debugging LED trip bugs but
+	// turning it off here, not needed to debug
 	#ifndef ARDUINOONPC
 	    #define STRIP_NUM_LEDS LED_LENGTH
 	    CRGB leds[STRIP_NUM_LEDS];
 	    #define NEOPIXEL_PIN 13
-	    #ifdef ARDUINO_WAVESHARE_ESP32_S3_ZERO
-		// Check NeoMatrix-FastLED-IR.ino setup
-	    #endif
 	#endif
-// This does not work because ESP32 sends brightness at init time
+// This does not work here because ESP32 sends brightness at init time
 //    #elif defined(GFXDISPLAY_M128BY192ABCPWM)
 //	// PWM panels are brighter. Start lower down
 //	uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 4;
@@ -120,7 +119,9 @@ uint8_t led_brightness = 64;
 
 #elif mheight == 12
     uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 5;
-
+    #define STRIP_NUM_LEDS LED_LENGTH
+    CRGB leds[STRIP_NUM_LEDS];
+    #define NEOPIXEL_PIN 4
 #elif mheight == 64
     uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 6;
     // Make the burning man 64x64 brighter by default, we have a big power supply :)
@@ -134,7 +135,8 @@ uint8_t led_brightness = 64;
     #error "unknown matrix height, no idea what demos to run"
 #endif
 
-// Disable fonts in many sizes
+
+// Disable fonts in many sizes, was used to save RAM on ESP8266
 //#define NOFONTS 1
 
 void matrix_show();
