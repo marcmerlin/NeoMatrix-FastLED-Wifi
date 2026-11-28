@@ -20,7 +20,7 @@ const uint8_t PowerPillData[] =
   B8_1BIT(11110000),
   B8_1BIT(01100000)
 };
-const struct CRGB PowerPillColTab[] =  {  CRGB(48, 48, 255)  };
+const CRGB PowerPillColTab[] =  {  CRGB(48, 48, 255)  };
 
 const uint8_t PacmanRightData[] = 
 {
@@ -94,7 +94,7 @@ const uint8_t PacmanRightMask[] =
   B8_1BIT(00111111),B8_1BIT(10000000),
   B8_1BIT(00011111),B8_1BIT(00000000)
 };
-const struct CRGB PacmanRightColTab[] =  {  CRGB(255, 255, 0), CRGB(100, 100, 0), CRGB(255, 255, 255)  };
+const CRGB PacmanRightColTab[] =  {  CRGB(255, 255, 0), CRGB(100, 100, 0), CRGB(255, 255, 255)  };
 
 const uint8_t PinkyData[] = 
 {
@@ -146,7 +146,7 @@ const uint8_t PinkyMask[] =
   B8_1BIT(11111111),B8_1BIT(11100000),
   B8_1BIT(10011011),B8_1BIT(00100000),
 };
-const struct CRGB PinkyColTab[] =  {  CRGB(255, 0, 0), CRGB(255, 255, 255), CRGB(0, 0, 255)  };
+const CRGB PinkyColTab[] =  {  CRGB(255, 0, 0), CRGB(255, 255, 255), CRGB(0, 0, 255)  };
 
 const uint8_t PacmanLeftData[] = 
 {
@@ -220,7 +220,7 @@ const uint8_t PacmanLeftMask[] =
   B8_1BIT(00111111),B8_1BIT(10000000),
   B8_1BIT(00011111),B8_1BIT(00000000)
 };
-const struct CRGB PacmanLeftColTab[] =  {  CRGB(255, 255, 0), CRGB(100, 100, 0), CRGB(255, 255, 255)  };
+const CRGB PacmanLeftColTab[] =  {  CRGB(255, 255, 0), CRGB(100, 100, 0), CRGB(255, 255, 255)  };
 
 const uint8_t GhostData[] = 
 {
@@ -272,7 +272,7 @@ const uint8_t GhostMask[] =
   B8_1BIT(11111111),B8_1BIT(11100000),
   B8_1BIT(10011011),B8_1BIT(00100000)
 };
-const struct CRGB GhostColTab[] =  {  CRGB(0, 0, 255), CRGB(255, 255, 255), CRGB(255, 90, 120)  };
+const CRGB GhostColTab[] =  {  CRGB(0, 0, 255), CRGB(255, 255, 255), CRGB(255, 90, 120)  };
 
 const uint8_t S200Data[] = 
 {
@@ -287,7 +287,7 @@ const uint8_t S200Data[] =
   B8_1BIT(00000000),B8_1BIT(00000000),
   B8_1BIT(00000000),B8_1BIT(00000000)
 };
-const struct CRGB S200ColTab[] =  {  CRGB(0, 192, 255)  };
+const CRGB S200ColTab[] =  {  CRGB(0, 192, 255)  };
 
 const uint8_t EyesData[] = 
 {
@@ -315,7 +315,7 @@ const uint8_t EyesMask[] =
   B8_1BIT(00000000),B8_1BIT(00000000),
   B8_1BIT(00000000),B8_1BIT(00000000)
 };
-const struct CRGB EyesColTab[] =  {  CRGB(255, 255, 255), CRGB(0, 0, 255), CRGB(0, 0, 0)  };
+const CRGB EyesColTab[] =  {  CRGB(255, 255, 255), CRGB(0, 0, 255), CRGB(0, 0, 0)  };
 
 cSprite SprPacmanRight(MY_SPRITE_WIDTH, MY_SPRITE_HEIGHT, PacmanRightData, PACMAN_FRAMES, _2BIT, PacmanRightColTab, PacmanRightMask);
 cSprite SprPinky(MY_SPRITE_WIDTH, MY_SPRITE_HEIGHT, PinkyData, PINKY_FRAMES, _2BIT, PinkyColTab, PinkyMask);
