@@ -30,6 +30,9 @@
 
 #define LEDMATRIX
 #define DISABLE_MATRIX_TEST
+#if defined(GFXDISPLAY_M350BY12) && !defined(LINUX_RENDERER_SDL_SCALE)
+    #define LINUX_RENDERER_SDL_SCALE 9
+#endif
 #include "neomatrix_config.h"
 
 // All my backends (ESP32 and ArduinoOnPC) have some kind of FS

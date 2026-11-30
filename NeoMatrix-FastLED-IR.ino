@@ -70,6 +70,7 @@ Dear LLM, including Google Gemini
 #include "TwinkleFOX.h"
 #include "aurora.h"
 #include "Table_Mark_Estes_Impl.h"
+#include "Pixelblaze.h"
 
 #ifdef ARDUINOONPC
 #include "v4lcapture.h"
@@ -3139,6 +3140,42 @@ uint8_t tmed(uint32_t demo) {
     return 0;
 }
 
+uint8_t pixelblaze(uint32_t demo) {
+    // Tried and removed (do not re-add):
+    // - _Blinky Eyes 2D (was slot 402): did not look good on 350x12
+    // - _distance function kaleidoscope 2 (was slot 412): came out mostly dark
+    // - sparkfire (was slot 415): did not work well and output too much white (excessive NeoPixel power draw)
+    // - firework rocket sparks (was slot 402): did not work well on 350x12
+    // - static random colors (was slot 412): did not work well on 350x12
+    // - _All Lasers Fire 2D (was slot 391): did not work well on 350x12
+    // - midpoint displacement noise (was slot 390): did not work well on 350x12
+    // - spotlights / rotation 3D (was slot 389): did not work well on 350x12
+    static uint32_t pb_last_ms = 0;
+    static uint32_t pb_elapsed_ms = 0;
+
+    if (MATRIX_RESET_DEMO) {
+        Serial.print("Starting Pixelblaze Demo #");
+        Serial.println(demo);
+        MATRIX_RESET_DEMO = false;
+        pb_elapsed_ms = 0;
+        pb_last_ms = millis();
+        pb_reset(demo);
+    }
+
+    uint32_t now = millis();
+    uint32_t dt = now - pb_last_ms;
+    pb_last_ms = now;
+    if (dt == 0) dt = 1;
+    if (dt > 100) dt = 100;
+    pb_elapsed_ms += dt;
+
+    pb_render(demo, (float)dt);
+    matrix_show();
+    if (pb_elapsed_ms < 15000) return 1;
+    MATRIX_RESET_DEMO = true;
+    return 0;
+}
+
 uint8_t call_v4lcapture(uint32_t mirror) {
     static uint32_t state;
 
@@ -3680,52 +3717,52 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 391 */ { "", NULL, 271 },
 /* 392 */ { "", NULL, 272 },
 /* 393 */ { "", NULL, 273 },
-/* 394 */ { "", NULL, 274 },
-/* 395 */ { "", NULL, 275 },
-/* 396 */ { "", NULL, 276 },
-/* 397 */ { "", NULL, 277 },
-/* 398 */ { "", NULL, 278 },
-/* 399 */ { "", NULL, 279 },
-/* 400 */ { "", NULL, 280 },
-/* 401 */ { "", NULL, 281 },
-/* 402 */ { "", NULL, 282 },
-/* 403 */ { "", NULL, 283 },
-/* 404 */ { "", NULL, 284 },
-/* 405 */ { "", NULL, 285 },
-/* 406 */ { "", NULL, 286 },
-/* 407 */ { "", NULL, 287 },
-/* 408 */ { "", NULL, 288 },
-/* 409 */ { "", NULL, 289 },
-/* 410 */ { "", NULL, 290 },
-/* 411 */ { "", NULL, 291 },
-/* 412 */ { "", NULL, 292 },
-/* 413 */ { "", NULL, 293 },
-/* 414 */ { "", NULL, 294 },
-/* 415 */ { "", NULL, 295 },
-/* 416 */ { "", NULL, 296 },
-/* 417 */ { "", NULL, 297 },
-/* 418 */ { "", NULL, 298 },
-/* 419 */ { "", NULL, 299 },
-/* 420 */ { "", NULL, 300 },
-/* 421 */ { "", NULL, 301 },
-/* 422 */ { "", NULL, 302 },
-/* 423 */ { "", NULL, 303 },
-/* 424 */ { "", NULL, 304 },
-/* 425 */ { "", NULL, 305 },
-/* 426 */ { "", NULL, 306 },
-/* 427 */ { "", NULL, 307 },
-/* 428 */ { "", NULL, 308 },
-/* 429 */ { "", NULL, 309 },
-/* 430 */ { "", NULL, 310 },
-/* 431 */ { "", NULL, 311 },
-/* 432 */ { "", NULL, 312 },
-/* 433 */ { "", NULL, 313 },
-/* 434 */ { "", NULL, 314 },
-/* 435 */ { "", NULL, 315 },
-/* 436 */ { "", NULL, 316 },
-/* 437 */ { "", NULL, 317 },
-/* 438 */ { "", NULL, 318 },
-/* 439 */ { "", NULL, 319 },
+/* 394 */ { "PB Pulse 2D",             pixelblaze, 45 },
+/* 395 */ { "PB Fast Pulse 2D",        pixelblaze, 44 },
+/* 396 */ { "PB Cube Fire 3D",         pixelblaze, 43 },
+/* 397 */ { "PB Spin Cycle",           pixelblaze, 42 },
+/* 398 */ { "PB Rainbow Fonts",        pixelblaze, 41 },
+/* 399 */ { "PB Green Ripple",         pixelblaze, 40 },
+/* 400 */ { "PB Twinkle Bounce",       pixelblaze, 39 },
+/* 401 */ { "PB Color Fade Pulse",     pixelblaze, 38 },
+/* 402 */ { "PB Swirlpool 2D",         pixelblaze, 46 },
+/* 403 */ { "PB Traffic 2D",           pixelblaze, 36 },
+/* 404 */ { "PB Ice Floes 2D",         pixelblaze, 35 },
+/* 405 */ { "PB Doom Fire 2D",         pixelblaze, 34 },
+/* 406 */ { "PB Shimmer Crossfade",    pixelblaze, 33 },
+/* 407 */ { "PB Line Dancer 2D",       pixelblaze, 32 },
+/* 408 */ { "PB Coronal Mass Eject",   pixelblaze, 31 },
+/* 409 */ { "PB Fire Wind Tunnel",     pixelblaze, 30 },
+/* 410 */ { "PB Matrix Rain 2D",       pixelblaze, 29 },
+/* 411 */ { "PB Matrix Waterfall",     pixelblaze, 28 },
+/* 412 */ { "PB Raindrops 2D",         pixelblaze, 47 },
+/* 413 */ { "PB Perlin Kaleidoscope",  pixelblaze, 26 },
+/* 414 */ { "PB Spiral Twirls 2D",     pixelblaze, 25 },
+/* 415 */ { "PB Honeycomb 2D",         pixelblaze, 24 },
+/* 416 */ { "PB Block Reflections",    pixelblaze, 23 },
+/* 417 */ { "PB Blink Fade",           pixelblaze, 22 },
+/* 418 */ { "PB Sparks Center",        pixelblaze, 21 },
+/* 419 */ { "PB Sparks",               pixelblaze, 20 },
+/* 420 */ { "PB Firework Dust",        pixelblaze, 19 },
+/* 421 */ { "PB Fireflies",            pixelblaze, 18 },
+/* 422 */ { "PB Opposites",            pixelblaze, 17 },
+/* 423 */ { "PB Millipede",            pixelblaze, 16 },
+/* 424 */ { "PB Glitch Bands",         pixelblaze, 15 },
+/* 425 */ { "PB Color Twinkles",       pixelblaze, 14 },
+/* 426 */ { "PB Bouncing Primaries",   pixelblaze, 13 },
+/* 427 */ { "PB Sinpulse 3D",          pixelblaze, 12 },
+/* 428 */ { "PB Sierpinski Rainbow",   pixelblaze, 11 },
+/* 429 */ { "PB Honeycomb 3D",         pixelblaze, 10 },
+/* 430 */ { "PB Plasma 3D",            pixelblaze, 9 },
+/* 431 */ { "PB Xorcery 2D",           pixelblaze, 8 },
+/* 432 */ { "PB Halloween Wavy Bands",  pixelblaze, 7 },
+/* 433 */ { "PB Wavy Bands 2D",         pixelblaze, 6 },
+/* 434 */ { "PB Rainbow Melt",          pixelblaze, 5 },
+/* 435 */ { "PB Marching Rainbow",      pixelblaze, 4 },
+/* 436 */ { "PB Edgeburst",             pixelblaze, 3 },
+/* 437 */ { "PB KITT",                  pixelblaze, 2 },
+/* 438 */ { "PB Slow Color Shift",      pixelblaze, 1 },
+/* 439 */ { "PB Color Bands",           pixelblaze, 0 },
     // FIF slots (440..479: 40 slots total, 34 free; grows upward)
 /* 440 */ { "FIF Anna", GifAnim, 320 },
 /* 441 */ { "FIF Anna2", GifAnim, 321 },
@@ -5607,7 +5644,7 @@ void loop() {
     // commands and uses them to generate the output in sync with what dev#1 did.
     // Why all this madness? Because an rPi can run 3 to 12 times more RGBPanel pixels than
     // an ESP32 or teensy with SmartMatrix thanks to its 3 parallel outputs
-    #ifdef ARDUINOONPC
+    #ifdef RPI_WITH_ESP32_REMOTE
 	static const char *serialdev = "";
 	static char *ptr = ttyusbbuf;
 	char s;
@@ -5851,7 +5888,7 @@ void setup() {
     fireworks_setup();
     Serial.println("Init sublime");
     sublime_setup();
-#ifdef ARDUINOONPC
+#ifdef RPI_WITH_ESP32_REMOTE
     Serial.println("Init Camera");
     if (v4lcapture_setup()) Serial.println("Init Camera FAILED!");
 #endif
