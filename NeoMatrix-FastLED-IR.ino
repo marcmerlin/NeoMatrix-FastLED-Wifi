@@ -2885,12 +2885,14 @@ uint8_t call_rain(uint32_t which) {
 uint8_t call_pacman(uint32_t unused) {
     uint8_t loopcnt = 3;
     #define pacmandelay 5
+    const uint16_t pdelay = (mw == 350 && mh == 12) ? 1 : pacmandelay;
     static uint16_t delayframe = pacmandelay;
 
     unused = unused;
 
     if (MATRIX_RESET_DEMO) {
 	MATRIX_RESET_DEMO = false;
+	delayframe = pdelay;
 	pacman_setup(loopcnt);
     }
 
@@ -2901,7 +2903,7 @@ uint8_t call_pacman(uint32_t unused) {
 	//delay(MX_UPD_TIME) // not needed anymore, handled by loop event
 	return 1;
     }
-    delayframe = pacmandelay;
+    delayframe = pdelay;
 
     if (pacman_loop()) return 1;
     MATRIX_RESET_DEMO = true;

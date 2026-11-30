@@ -325,15 +325,289 @@ cSprite SprPill(POWER_PILL_SIZE, POWER_PILL_SIZE, PowerPillData, 1, _1BIT, Power
 cSprite Spr200(MY_SPRITE_WIDTH, MY_SPRITE_HEIGHT, S200Data, 1, _1BIT, S200ColTab, S200Data);
 cSprite SprEyes(MY_SPRITE_WIDTH, MY_SPRITE_HEIGHT, EyesData, 1, _2BIT, EyesColTab, EyesMask);
 
-
 static uint8_t inmaze = 0;
 static uint8_t pinmaze = 0;
 static uint8_t ginmaze = 0;
 static bool ghostdead = false;
 static uint8_t pacman_loops;
 
+const CRGB GhostColPink[]   = { CRGB(255, 105, 180), CRGB(255, 255, 255), CRGB(0, 0, 255) };
+const CRGB GhostColCyan[]   = { CRGB(0, 255, 255),   CRGB(255, 255, 255), CRGB(0, 0, 255) };
+const CRGB GhostColOrange[] = { CRGB(255, 140, 0),   CRGB(255, 255, 255), CRGB(0, 0, 255) };
+
+cSprite SprGhostNormal[4] = {
+    cSprite(MY_SPRITE_WIDTH, MY_SPRITE_HEIGHT, PinkyData, PINKY_FRAMES, _2BIT, PinkyColTab,    PinkyMask),
+    cSprite(MY_SPRITE_WIDTH, MY_SPRITE_HEIGHT, PinkyData, PINKY_FRAMES, _2BIT, GhostColPink,   PinkyMask),
+    cSprite(MY_SPRITE_WIDTH, MY_SPRITE_HEIGHT, PinkyData, PINKY_FRAMES, _2BIT, GhostColCyan,   PinkyMask),
+    cSprite(MY_SPRITE_WIDTH, MY_SPRITE_HEIGHT, PinkyData, PINKY_FRAMES, _2BIT, GhostColOrange, PinkyMask),
+};
+
+enum Pm1dState : uint8_t { PM1D_CHASE = 0, PM1D_POWERED, PM1D_DYING, PM1D_ROUND_END };
+enum Pm1dGhostState : uint8_t { PM1D_G_NORMAL = 0, PM1D_G_FRIGHTENED, PM1D_G_SCORE, PM1D_G_EYES, PM1D_G_GONE };
+
+struct Pm1dGhost {
+    int16_t x;
+    int8_t dir;
+    Pm1dGhostState state;
+    uint8_t timer;
+};
+
+static Pm1dState pm1d_state = PM1D_CHASE;
+static int16_t pm1d_pac_x = 0;
+static int8_t pm1d_pac_dir = 1;
+static int16_t pm1d_pill_x = 0;
+static bool pm1d_pill_active = false;
+static uint16_t pm1d_tick = 0;
+static uint8_t pm1d_timer = 0;
+static uint64_t pm1d_dots = 0;
+static Pm1dGhost pm1d_ghosts[4];
+
+#define PM1D_GHOST_GAP 14
+#define PM1D_Y         1
+#define PM1D_PILL_Y    4
+#define PM1D_DOT_STEP  10
+
+static void pacman_1d_spawn_round()
+{
+    const int16_t max_sprite_x = (int16_t)mw - MY_SPRITE_WIDTH;
+    bool ghosts_on_left = random(2);
+
+    if (ghosts_on_left) {
+        int16_t lead_x = random(50, 96);
+        for (uint8_t i = 0; i < 4; i++) {
+            pm1d_ghosts[i].x = lead_x - (int16_t)i * PM1D_GHOST_GAP;
+            pm1d_ghosts[i].dir = 1;
+            pm1d_ghosts[i].state = PM1D_G_NORMAL;
+            pm1d_ghosts[i].timer = 0;
+        }
+        pm1d_pac_x = random(lead_x + 55, max_sprite_x - 65);
+        if (random(100) < 65) {
+            pm1d_pill_x = random(pm1d_pac_x + 40, (int16_t)mw - 12);
+        } else {
+            pm1d_pill_x = random(8, lead_x - 10);
+        }
+    } else {
+        int16_t lead_x = random(max_sprite_x - 95, max_sprite_x - 49);
+        for (uint8_t i = 0; i < 4; i++) {
+            pm1d_ghosts[i].x = lead_x + (int16_t)i * PM1D_GHOST_GAP;
+            pm1d_ghosts[i].dir = -1;
+            pm1d_ghosts[i].state = PM1D_G_NORMAL;
+            pm1d_ghosts[i].timer = 0;
+        }
+        pm1d_pac_x = random(65, lead_x - 55);
+        if (random(100) < 65) {
+            pm1d_pill_x = random(12, pm1d_pac_x - 40);
+        } else {
+            pm1d_pill_x = random(lead_x + 10, (int16_t)mw - 12);
+        }
+    }
+
+    pm1d_pac_dir = (pm1d_pill_x >= pm1d_pac_x) ? 1 : -1;
+    pm1d_pill_active = true;
+    pm1d_state = PM1D_CHASE;
+    pm1d_tick = 0;
+    pm1d_timer = 0;
+    pm1d_dots = ~0ULL;
+}
+
+static void pacman_1d_setup(uint8_t loopcnt)
+{
+    pacman_loops = loopcnt;
+    pacman_1d_spawn_round();
+}
+
+static uint8_t pacman_1d_loop()
+{
+    const int16_t max_sprite_x = (int16_t)mw - MY_SPRITE_WIDTH;
+    pm1d_tick++;
+
+    if ((pm1d_tick % 4) == 0) {
+        SprPacmanRight.IncreaseFrame();
+        SprPacmanLeft.IncreaseFrame();
+    }
+    if ((pm1d_tick % 5) == 0) {
+        SprGhost.IncreaseFrame();
+        for (uint8_t i = 0; i < 4; i++) {
+            SprGhostNormal[i].IncreaseFrame();
+        }
+    }
+
+    if (pm1d_state == PM1D_CHASE) {
+        pm1d_pac_dir = (pm1d_pill_x >= pm1d_pac_x) ? 1 : -1;
+        pm1d_pac_x += pm1d_pac_dir;
+        if (pm1d_pac_x < 0) pm1d_pac_x = 0;
+        if (pm1d_pac_x > max_sprite_x) pm1d_pac_x = max_sprite_x;
+
+        // Eat pellets as Pac-Man passes
+        uint16_t dot_idx = (uint16_t)(pm1d_pac_x + 5) / PM1D_DOT_STEP;
+        if (dot_idx < 64) pm1d_dots &= ~(1ULL << dot_idx);
+
+        // Ghosts chase Pac-Man
+        for (uint8_t i = 0; i < 4; i++) {
+            pm1d_ghosts[i].dir = (pm1d_pac_x >= pm1d_ghosts[i].x) ? 1 : -1;
+            pm1d_ghosts[i].x += pm1d_ghosts[i].dir;
+            if (pm1d_ghosts[i].x < 0) pm1d_ghosts[i].x = 0;
+            if (pm1d_ghosts[i].x > max_sprite_x) pm1d_ghosts[i].x = max_sprite_x;
+        }
+
+        // Check power pill collision first
+        if (pm1d_pill_active && abs((pm1d_pac_x + 5) - (pm1d_pill_x + 2)) <= 5) {
+            pm1d_pill_active = false;
+            pm1d_state = PM1D_POWERED;
+            for (uint8_t i = 0; i < 4; i++) {
+                pm1d_ghosts[i].state = PM1D_G_FRIGHTENED;
+                pm1d_ghosts[i].dir = (pm1d_ghosts[i].x >= pm1d_pac_x) ? 1 : -1;
+            }
+        } else {
+            // Check ghost collision -> Pac-Man dies
+            for (uint8_t i = 0; i < 4; i++) {
+                if (abs(pm1d_pac_x - pm1d_ghosts[i].x) <= (MY_SPRITE_WIDTH - 3)) {
+                    pm1d_state = PM1D_DYING;
+                    pm1d_timer = 28;
+                    break;
+                }
+            }
+        }
+    } else if (pm1d_state == PM1D_POWERED) {
+        // Find nearest frightened ghost for Pac-Man to chase
+        int16_t best_dist = 32767;
+        int8_t target_idx = -1;
+        for (uint8_t i = 0; i < 4; i++) {
+            if (pm1d_ghosts[i].state == PM1D_G_FRIGHTENED) {
+                int16_t d = abs(pm1d_ghosts[i].x - pm1d_pac_x);
+                if (d < best_dist) {
+                    best_dist = d;
+                    target_idx = (int8_t)i;
+                }
+            }
+        }
+
+        if (target_idx >= 0) {
+            pm1d_pac_dir = (pm1d_ghosts[target_idx].x >= pm1d_pac_x) ? 1 : -1;
+            pm1d_pac_x += pm1d_pac_dir;
+            if (pm1d_pac_x < 0) pm1d_pac_x = 0;
+            if (pm1d_pac_x > max_sprite_x) pm1d_pac_x = max_sprite_x;
+            uint16_t dot_idx = (uint16_t)(pm1d_pac_x + 5) / PM1D_DOT_STEP;
+            if (dot_idx < 64) pm1d_dots &= ~(1ULL << dot_idx);
+        }
+
+        bool any_active = false;
+        for (uint8_t i = 0; i < 4; i++) {
+            Pm1dGhost &g = pm1d_ghosts[i];
+            if (g.state == PM1D_G_FRIGHTENED) {
+                any_active = true;
+                // Flee at half speed so Pac-Man catches them
+                if (pm1d_tick & 1) {
+                    g.x += g.dir;
+                }
+                if (g.x < -MY_SPRITE_WIDTH || g.x > (int16_t)mw) {
+                    g.state = PM1D_G_GONE;
+                } else if (abs(pm1d_pac_x - g.x) <= (MY_SPRITE_WIDTH - 3)) {
+                    g.state = PM1D_G_SCORE;
+                    g.timer = 12;
+                }
+            } else if (g.state == PM1D_G_SCORE) {
+                any_active = true;
+                if (g.timer > 0) {
+                    g.timer--;
+                } else {
+                    g.state = PM1D_G_EYES;
+                    g.dir = (g.x < (int16_t)(mw / 2)) ? -1 : 1;
+                }
+            } else if (g.state == PM1D_G_EYES) {
+                any_active = true;
+                g.x += g.dir * 3;
+                if (g.x < -MY_SPRITE_WIDTH || g.x > (int16_t)mw) {
+                    g.state = PM1D_G_GONE;
+                }
+            }
+        }
+
+        if (!any_active) {
+            pm1d_state = PM1D_ROUND_END;
+            pm1d_timer = 20;
+        }
+    } else if (pm1d_state == PM1D_DYING) {
+        if (pm1d_timer > 0) {
+            pm1d_timer--;
+        } else {
+            pm1d_state = PM1D_ROUND_END;
+            pm1d_timer = 12;
+        }
+    } else if (pm1d_state == PM1D_ROUND_END) {
+        if (pm1d_timer > 0) {
+            pm1d_timer--;
+        } else if (pacman_loops > 0) {
+            pacman_loops--;
+            pacman_1d_spawn_round();
+        } else {
+            return 0;
+        }
+    }
+
+    // Render frame
+    matrix->clear();
+
+    // Top & bottom blue maze walls
+    ledmatrix.DrawLine(0, 0, mw - 1, 0, CRGB(0, 0, 96));
+    ledmatrix.DrawLine(0, mh - 1, mw - 1, mh - 1, CRGB(0, 0, 96));
+
+    // Pellets along center corridor
+    for (uint16_t idx = 1; idx < 64; idx++) {
+        int16_t dx = (int16_t)(idx * PM1D_DOT_STEP);
+        if (dx >= (int16_t)mw - 4) break;
+        if (pm1d_dots & (1ULL << idx)) {
+            ledmatrix(dx, 5) = CRGB(120, 100, 40);
+            ledmatrix(dx, 6) = CRGB(120, 100, 40);
+        }
+    }
+
+    // Blinking power pill
+    if (pm1d_pill_active && ((pm1d_tick >> 3) & 1)) {
+        SprPill.SetPosition(pm1d_pill_x, PM1D_PILL_Y);
+        SprPill.Render(&ledmatrix);
+    }
+
+    // Ghosts
+    for (uint8_t i = 0; i < 4; i++) {
+        Pm1dGhost &g = pm1d_ghosts[i];
+        if (g.state == PM1D_G_NORMAL) {
+            SprGhostNormal[i].SetPosition(g.x, PM1D_Y);
+            SprGhostNormal[i].Render(&ledmatrix);
+        } else if (g.state == PM1D_G_FRIGHTENED) {
+            SprGhost.SetPosition(g.x, PM1D_Y);
+            SprGhost.Render(&ledmatrix);
+        } else if (g.state == PM1D_G_SCORE) {
+            Spr200.SetPosition(g.x, PM1D_Y);
+            Spr200.Render(&ledmatrix);
+        } else if (g.state == PM1D_G_EYES) {
+            SprEyes.SetPosition(g.x, PM1D_Y);
+            SprEyes.Render(&ledmatrix);
+        }
+    }
+
+    // Pac-Man (or shrinking death animation)
+    if (pm1d_state == PM1D_DYING) {
+        int16_t rad = (pm1d_timer * 5) / 28;
+        if (rad > 0 && ((pm1d_timer >> 1) & 1)) {
+            ledmatrix.DrawFilledCircle(pm1d_pac_x + 5, 6, rad, CRGB(255, 255, 0));
+        }
+    } else if (pm1d_state != PM1D_ROUND_END) {
+        cSprite &pac = (pm1d_pac_dir >= 0) ? SprPacmanRight : SprPacmanLeft;
+        pac.SetPosition(pm1d_pac_x, PM1D_Y);
+        pac.Render(&ledmatrix);
+    }
+
+    matrix->show();
+    return 1;
+}
+
 void pacman_setup(uint8_t loopcnt)
 {
+    if (mw == 350 && mh == 12) {
+        pacman_1d_setup(loopcnt);
+        return;
+    }
     Serial.println("Sprite setup");
     // Cleanup from previous run
     Sprites.RemoveSprite(&SprPacmanLeft);
@@ -362,6 +636,8 @@ void pacman_setup(uint8_t loopcnt)
 
 uint8_t pacman_loop()
 {
+    if (mw == 350 && mh == 12) return pacman_1d_loop();
+
     //uint8_t pcmr = SprPacmanRight.GetFlags();
 
     int16_t pcmrx = SprPacmanRight.m_X;
