@@ -1830,6 +1830,46 @@ uint8_t panOrBounceBitmap (uint32_t choice) {
 	bitmapSize = 24;
     }
 
+    if (mw == 350 && mh == 12) {
+	const uint8_t num_smileys = 8;
+	const uint8_t shrunkSize = 12;
+	static int16_t sxf[num_smileys];
+	static int8_t svx[num_smileys];
+
+	if (MATRIX_RESET_DEMO) {
+	    MATRIX_RESET_DEMO = false;
+	    matrix->clear();
+	    state = 0;
+	    for (uint8_t i = 0; i < num_smileys; i++) {
+		sxf[i] = ((int32_t)i * (mw - shrunkSize) / (num_smileys - 1)) << 4;
+		int8_t spd = 6 + ((i * 3) % 10);
+		svx[i] = (i & 1) ? -spd : spd;
+	    }
+	}
+
+	matrix->clear();
+	const int16_t max_xf = (mw - shrunkSize) << 4;
+	for (uint8_t i = 0; i < num_smileys; i++) {
+	    sxf[i] += svx[i];
+	    if (sxf[i] >= max_xf) { sxf[i] = max_xf; svx[i] = -abs(svx[i]); }
+	    if (sxf[i] <= 0)      { sxf[i] = 0;      svx[i] =  abs(svx[i]); }
+	    int16_t sx = sxf[i] >> 4;
+	    for (uint8_t dy = 0; dy < shrunkSize; dy++) {
+		for (uint8_t dx = 0; dx < shrunkSize; dx++) {
+		    uint16_t c = pgm_read_word(&bitmap[(dy * 2) * bitmapSize + (dx * 2)]);
+		    if (c) matrix->drawPixel(sx + dx, dy, c);
+		}
+	    }
+	}
+	matrix_show();
+
+	if (state++ == 600) {
+	    MATRIX_RESET_DEMO = true;
+	    return 0;
+	}
+	return 3;
+    }
+
     if (MATRIX_RESET_DEMO) {
 	MATRIX_RESET_DEMO = false;
 	matrix->clear();
@@ -4025,7 +4065,9 @@ void Matrix_Handler() {
     // in dumb framebuffer mode with no output, FPS does not matter
     #ifndef FRAMEBUFFER
 	    Serial.print("avg freq of matrix handler compared to theorical 50 fps: ");
-	    Serial.println(LAST_FPS);
+	    Serial.print(LAST_FPS);
+	    Serial.print(", backend_fps: ");
+	    Serial.println(matrix->backend_fps());
     #endif
 #endif
 	}
@@ -4315,13 +4357,16 @@ void Serial_Handler() {
     uint64_t new_pattern = 0;
     char readchar = 0;
     static bool remotesend = false;
+    #ifdef WIFIREMOTE4RPI
     static bool startcmd = false;
+    #else
+    static bool startcmd = true;
+    #endif
 
     // on rPi, we accept 'serial' (really tty) input right away
-    #ifdef ARDUINOONPC
+    #if defined(ARDUINOONPC)
     static bool rpireadserialcmd = false;
     static char *ptr = ttyusbbuf;
-    startcmd = true;
     #endif
 
     // Serial.read on rPi actually reads from STDIN (ssh)

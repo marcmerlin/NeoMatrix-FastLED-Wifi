@@ -14,6 +14,10 @@
 	// ESP32 with PSRAM, and we don't use that output, so turn it off.
 	#pragma message "Framebuffer only mode, Disabling SmartMatrix output"
 	#define FRAMEBUFFER
+	// then this ESP32 doesn't have output and helps run an rPi. As a resut
+	// it also waits for a '|' before accepting commands, which it gets once
+	// the rPi fully connects and syncs over serial.
+	#define WIFIREMOTE4RPI
 	// Now we really use ESP32 as wifi bridge no matter what
 	#ifdef BOARD_HAS_PSRAM
 	    #pragma message "PSRAM and WIFI enabled"
@@ -119,12 +123,14 @@ uint8_t led_brightness = 64;
 
 #elif mheight == 12
     uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 5;
-    #define STRIP_NUM_LEDS LED_LENGTH
-    CRGB leds[STRIP_NUM_LEDS];
-    #define NEOPIXEL_PIN 4
+    // MatrixPortal S3's pins_arduino.h predefines NEOPIXEL_PIN 4; undef it so
+    // the separate WS2813 strip code doesn't collide with pin 4 in neomatrix_config.h
+    #undef NEOPIXEL_PIN
 #elif mheight == 64
     uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 6;
     // Make the burning man 64x64 brighter by default, we have a big power supply :)
+    // Prevent board variant pins_arduino.h from enabling the separate strip without STRIP_NUM_LEDS
+    #undef NEOPIXEL_PIN
 
 #elif mheight == 32
     #define STRIP_NUM_LEDS LED_LENGTH
