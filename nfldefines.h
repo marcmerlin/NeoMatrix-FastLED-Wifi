@@ -73,6 +73,7 @@
 	#pragma message "autoconf found height 96, panelconf 3"
     #else
 	uint8_t PANELCONFNUM = 4;
+        #define RPI_WITH_ESP32_REMOTE
 	#define mheight 192
 	#pragma message "autoconf found height 192, panelconf 4"
     #endif
