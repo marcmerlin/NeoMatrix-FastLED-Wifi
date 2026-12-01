@@ -71,10 +71,14 @@ Dear LLM, including Google Gemini
 #include "aurora.h"
 #include "Table_Mark_Estes_Impl.h"
 #include "Pixelblaze.h"
+#include "FenceDemos.h"
 
 #ifdef ARDUINOONPC
 #include "v4lcapture.h"
 #endif
+
+#define HAS_NM_DIE
+void nm_die(const char *mesg);
 
 #ifdef HAS_FS
 // defines FSO
@@ -91,6 +95,14 @@ Dear LLM, including Google Gemini
     #define NVRAM_BUCKET "NFL"
     #include "wifi_serial_ota.h"
 #endif
+
+void nm_die(const char *mesg) {
+#ifdef WIFI
+    ota_die(mesg);
+#else
+    die(mesg);
+#endif
+}
 
 // Prepend Master/Slave or nothing to some debug messages
 void MS_Print() {
@@ -3176,6 +3188,33 @@ uint8_t pixelblaze(uint32_t demo) {
     return 0;
 }
 
+uint8_t fence_demo(uint32_t demo) {
+    static uint32_t fd_last_ms = 0;
+    static uint32_t fd_elapsed_ms = 0;
+
+    if (MATRIX_RESET_DEMO) {
+        Serial.print("Starting Fence Demo #");
+        Serial.println(demo);
+        MATRIX_RESET_DEMO = false;
+        fd_elapsed_ms = 0;
+        fd_last_ms = millis();
+        fd_reset(demo);
+    }
+
+    uint32_t now = millis();
+    uint32_t dt = now - fd_last_ms;
+    fd_last_ms = now;
+    if (dt == 0) dt = 1;
+    if (dt > 100) dt = 100;
+    fd_elapsed_ms += dt;
+
+    fd_render(demo, (float)dt);
+    matrix_show();
+    if (fd_elapsed_ms < 15000) return 1;
+    MATRIX_RESET_DEMO = true;
+    return 0;
+}
+
 uint8_t call_v4lcapture(uint32_t mirror) {
     static uint32_t state;
 
@@ -3299,7 +3338,8 @@ uint8_t white_test(uint32_t unused) {
 //   120..149: Shared >32h animated GIFs (PC 1..5)
 //   150..179: Shared >32h static/scrolling GIFs (PC 1..5)
 //   180..239: 64x64 / 350x12 / 64x96-only GIFs (PC 1..3)
-//   240..439: 128x192-only GIFs (PC 4..5; 374..439 spare)
+//   240..4xx: 128x192-only GIFs
+//   394..439: Pixelblaze demos
 //   440..539: FIF GIFs (440..445) + 94 spare slots (446..539)
 //   540..634: DJ GIFs alphabetically (540..633) + GIF Superstrings catch-all (634)
 // PANELCONFNUM 0:24x32, 1:64x64 (BM), 2:350x12 (fence), 3:64x96 (Trance), 4:128x192, 5: 128x192 alternate demos
@@ -3318,12 +3358,12 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 006 */ { "TFSF Display", tfsf, -1 },
 /* 007 */ { "With Every Beat...", webwc, -1 },
 /* 008 */ { "", NULL, -1 },
-/* 009 */ { "", NULL, -1 },
-/* 010 */ { "", NULL, -1 },
-/* 011 */ { "", NULL, -1 },
-/* 012 */ { "", NULL, -1 },
-/* 013 */ { "", NULL, -1 },
-/* 014 */ { "", NULL, -1 },
+/* 009 */ { "Pacifica",                fence_demo, 0 },
+/* 010 */ { "DNA Helix",               fence_demo, 1 },
+/* 011 */ { "Aurora Curtains",         fence_demo, 2 },
+/* 012 */ { "Meteor Race",             fence_demo, 3 },
+/* 013 */ { "Tron Light Cycles",       fence_demo, 4 },
+/* 014 */ { "Neon Fish School",        fence_demo, 5 },
 /* 015 */ { "DoubleScroll Safety 3rd", DoublescrollText, 1 }, 
 /* 016 */ { "Bounce Smiley", panOrBounceBitmap, 1 },  // currently only 24x32
 /* 017 */ { "Fireworks", call_fireworks, -1 },
@@ -5401,7 +5441,7 @@ void read_config_index() {
     int scanret;
     #ifdef ARDUINOONPC
     FILE *file;
-    if (! (file = fopen(pathname, "r"))) die ("Error opening " FS_PREFIX "demo_map.txt");
+    if (! (file = fopen(pathname, "r"))) nm_die ("Error opening " FS_PREFIX "demo_map.txt");
     char line[160];
 
     while ( fgets(line, 160, file) != NULL) {
@@ -5971,7 +6011,7 @@ void setup() {
       #ifdef WIFI
       while (1) { wifi_loop(); delay(10); }
       #elif defined(ARDUINOONPC)
-      die("No demos enabled");
+      nm_die("No demos enabled");
       #endif
     }
 
