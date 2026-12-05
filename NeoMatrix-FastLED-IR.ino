@@ -590,7 +590,19 @@ void ShowMHfps() {
 
 void matrix_show() {
     ShowMHfps();
+#if defined(GFXDISPLAY_M350BY12) && !defined(ARDUINOONPC)
+    #if 0
+        // Serialize 1 strip at a time to eliminate multi-wire HUB75 crosstalk
+        // and concurrent RMT channel teardown collisions (no FastLED library patch).
+        uint8_t br = FastLED.getBrightness();
+        for (int i = 0; i < FastLED.count(); i++) {
+            FastLED[i].showLeds(br);
+        }
+    #endif
     matrix->show();
+#else
+    matrix->show();
+#endif
 }
 
 // Input a value 0 to 255 to get a color value.
@@ -3284,6 +3296,51 @@ uint8_t web_text_input(uint32_t unused) {
 }
 
 
+uint8_t rgb_test(uint32_t mode) {
+    static uint32_t start_ms = 0;
+    static uint32_t last_step_ms = 0;
+    static uint16_t active_y = 0;
+    static const CRGB colors[3] = { CRGB::Red, CRGB::Green, CRGB::Blue };
+    const uint32_t duration_ms = 45UL * 60UL * 1000UL;  // 45 minutes
+    const uint32_t step_ms = 250UL;
+    uint32_t now = millis();
+
+    if (MATRIX_RESET_DEMO || start_ms == 0) {
+      MATRIX_RESET_DEMO = false;
+      start_ms = now;
+      last_step_ms = now;
+      active_y = 0;
+    }
+
+    if (mode == 1) {
+        if ((uint32_t)(now - last_step_ms) >= step_ms) {
+            last_step_ms = now;
+            active_y = (mh > 0) ? ((active_y + 1) % (mh + 1)) : 0;
+        }
+        fill_solid(matrixleds, NUMMATRIX, CRGB::Black);
+        if (active_y < mh) {
+            for (uint16_t x = 0; x < mw; x++) {
+                uint32_t idx = (uint32_t)active_y * mw + x;
+                if (idx < NUMMATRIX) matrixleds[idx] = colors[x % 3];
+            }
+        }
+    } else {
+        for (uint16_t y = 0; y < mh; y++) {
+            for (uint16_t x = 0; x < mw; x++) {
+                uint32_t idx = (uint32_t)y * mw + x;
+                if (idx < NUMMATRIX) matrixleds[idx] = colors[x % 3];
+            }
+        }
+    }
+    matrix_show();
+
+    if ((uint32_t)(now - start_ms) < duration_ms) return 1;
+
+    start_ms = 0;
+    return 0;
+}
+
+
 // Matrix_Handler want us to complete 100 times (returning 0)
 uint8_t grey_test(uint32_t unused) {
     static uint16_t state;
@@ -3446,8 +3503,8 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 091 */ { "Web Text Input",	web_text_input, -1 },	// DEMO_TEXT_INPUT
 /* 092 */ { "", NULL, -1 },
 /* 093 */ { "", NULL, -1 },
-/* 094 */ { "", NULL, -1 },
-/* 095 */ { "", NULL, -1 },
+/* 094 */ { "RGB Test Cycle", rgb_test, 1 },
+/* 095 */ { "RGB Test", rgb_test, 0 },
 /* 096 */ { "Grey Test", grey_test, -1 },
 /* 097 */ { "White Test", white_test, -1 },
 /* 098 */ { "Camera", call_v4lcapture, 0 },
