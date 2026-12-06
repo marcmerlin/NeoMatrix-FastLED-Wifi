@@ -3222,7 +3222,8 @@ uint8_t fence_demo(uint32_t demo) {
 
     fd_render(demo, (float)dt);
     matrix_show();
-    if (fd_elapsed_ms < 15000) return 1;
+    uint32_t duration_ms = (demo == 0 || demo == 7) ? 60000UL : 15000UL;
+    if (fd_elapsed_ms < duration_ms) return 1;
     MATRIX_RESET_DEMO = true;
     return 0;
 }
@@ -3414,14 +3415,14 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 005 */ { "TFSF Zoom InOut", tfsf_zoom, 1 },
 /* 006 */ { "TFSF Display", tfsf, -1 },
 /* 007 */ { "With Every Beat...", webwc, -1 },
-/* 008 */ { "", NULL, -1 },
-/* 009 */ { "Pacifica",                fence_demo, 0 },
-/* 010 */ { "DNA Helix",               fence_demo, 1 },
-/* 011 */ { "Aurora Curtains",         fence_demo, 2 },
-/* 012 */ { "Meteor Race",             fence_demo, 3 },
-/* 013 */ { "Tron Light Cycles",       fence_demo, 4 },
-/* 014 */ { "Neon Fish School",        fence_demo, 5 },
-/* 015 */ { "DoubleScroll Safety 3rd", DoublescrollText, 1 }, 
+/* 008 */ { "Windy Snowflakes",        fence_demo, 0 },
+/* 009 */ { "Pacifica",                fence_demo, 1 },
+/* 010 */ { "DNA Helix",               fence_demo, 2 },
+/* 011 */ { "Aurora Curtains",         fence_demo, 3 },
+/* 012 */ { "Meteor Race",             fence_demo, 4 },
+/* 013 */ { "Tron Light Cycles",       fence_demo, 5 },
+/* 014 */ { "Neon Fish School",        fence_demo, 6 },
+/* 015 */ { "Santa & Reindeer",        fence_demo, 7 },
 /* 016 */ { "Bounce Smiley", panOrBounceBitmap, 1 },  // currently only 24x32
 /* 017 */ { "Fireworks", call_fireworks, -1 },
 /* 018 */ { "TwinkleFox", call_twinklefox, -1 },
@@ -3449,7 +3450,7 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 040 */ { "Aurora Spiro", aurora, 10 },
 /* 041 */ { "Aurora Swirl", aurora, 11 },		// 11 not great on bigger display
 /* 042 */ { "Aurora Wave", aurora, 12 },
-/* 043 */ { "", NULL, -1 },
+/* 043 */ { "DoubleScroll Safety 3rd", DoublescrollText, 1 },
 /* 044 */ { "", NULL, -1 },
 /* 045 */ { "TMED  0 Zoom in shapes", tmed,  0 },	// concentric colors and shapes
 /* 046 */ { "TMED  1 Concentric circles", tmed,  1 }, // 5 color windows-like pattern with circles in and out

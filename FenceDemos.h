@@ -8,7 +8,7 @@
 static uint32_t fd_now_ms = 0;
 
 // ============================================================================
-// 0: Pacifica (slot 009)
+// 1: Pacifica (slot 009)
 // Source:  FastLED official example Pacifica.ino
 //          https://github.com/FastLED/FastLED/blob/master/examples/Pacifica/Pacifica.ino
 // Authors: Mark Kriegsman, Mary Corey March, Jason Coon (2019); 2D row-shift adaptation here
@@ -91,7 +91,7 @@ static void fd_pat_pacifica(uint32_t dt) {
 }
 
 // ============================================================================
-// 1: Horizontal DNA Double Helix (slot 010)
+// 2: Horizontal DNA Double Helix (slot 010)
 // Source:  Clean-room implementation for 350x12 (inspired by classic LED matrix
 //          DNA helix effects such as WLED 2D DNA)
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -156,7 +156,7 @@ static void fd_pat_dna() {
 }
 
 // ============================================================================
-// 2: Aurora Borealis Curtains (slot 011)
+// 3: Aurora Borealis Curtains (slot 011)
 // Source:  Clean-room implementation using FastLED inoise16 (inspired by
 //          classic Aurora Borealis LED curtain effects)
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -187,7 +187,7 @@ static void fd_pat_aurora_curtains() {
 }
 
 // ============================================================================
-// 3: Meteor Race (slot 012)
+// 4: Meteor Race (slot 012)
 // Source:  Clean-room multi-row implementation inspired by the classic FastLED
 //          MeteorRain effect (Tweaking4All / Hans Luijten concept)
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -235,7 +235,7 @@ static void fd_pat_meteor_race(float delta_ms) {
 }
 
 // ============================================================================
-// 4: Tron Light Cycles (slot 013)
+// 5: Tron Light Cycles (slot 013)
 // Source:  Clean-room implementation for 350x12 (inspired by classic Tron
 //          Light Cycles / LED matrix trail-avoidance demos)
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -327,7 +327,7 @@ static void fd_pat_tron(float delta_ms) {
 }
 
 // ============================================================================
-// 5: Neon Fish School (Boids) (slot 014)
+// 6: Neon Fish School (Boids) (slot 014)
 // Source:  Clean-room implementation of Craig Reynolds' Boids flocking
 //          algorithm (1986) adapted for 350x12
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -420,17 +420,430 @@ static void fd_pat_fish_school(float delta_ms) {
     }
 }
 
+// ============================================================================
+// Shared wrap/plot helpers for wide fence demos
+// ============================================================================
+static inline int fd_wrap_x(int x) {
+    if (mw == 0) return 0;
+    int r = x % (int)mw;
+    return (r < 0) ? (r + (int)mw) : r;
+}
+
+static inline void fd_set_px(int x, int y, CRGB c) {
+    if (mw == 0 || y < 0 || y >= (int)mh) return;
+    matrixleds[matrix->XY((uint16_t)fd_wrap_x(x), (uint16_t)y)] = c;
+}
+
+static inline void fd_add_px(int x, int y, CRGB c) {
+    if (mw == 0 || y < 0 || y >= (int)mh) return;
+    matrixleds[matrix->XY((uint16_t)fd_wrap_x(x), (uint16_t)y)] += c;
+}
+
+// ============================================================================
+// 0: Windy Snowflakes (slot 008)
+// Source:  Clean-room 3-layer parallax windblown snow for 350x12
+// Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
+// License: Apache v2.0 (project license)
+// ============================================================================
+static constexpr uint8_t FD_NUM_SNOW = 140;
+struct FDSnowflake {
+    float x, y;
+    float vy;
+    float phase;
+    uint8_t layer; // 0 = far/dim, 1 = mid, 2 = near/bright
+};
+static FDSnowflake fd_snow[FD_NUM_SNOW];
+
+static void fd_snow_spawn(uint8_t i, bool random_y) {
+    uint8_t layer = (i < 55) ? 0 : ((i < 105) ? 1 : 2);
+    fd_snow[i].layer = layer;
+    fd_snow[i].x = (float)random16(mw) + (float)random8() * (1.0f / 256.0f);
+    fd_snow[i].y = random_y ? ((float)random8() * (1.0f / 256.0f) * (float)mh) : 0.0f;
+    fd_snow[i].phase = (float)random8() * (6.283185f / 256.0f);
+    if (layer == 0)      fd_snow[i].vy = 0.0025f + (float)random8(15) * 0.00010f;
+    else if (layer == 1) fd_snow[i].vy = 0.0045f + (float)random8(20) * 0.00010f;
+    else                 fd_snow[i].vy = 0.0070f + (float)random8(25) * 0.00010f;
+}
+
+static void fd_snow_init() {
+    matrix->clear();
+    for (uint8_t i = 0; i < FD_NUM_SNOW; i++) fd_snow_spawn(i, true);
+}
+
+static void fd_pat_windy_snow(float delta_ms) {
+    uint32_t total = (uint32_t)mw * mh;
+    for (uint32_t i = 0; i < total; i++) {
+        matrixleds[i].fadeToBlackBy(115);
+        if (matrixleds[i].r < 1) matrixleds[i].r = 1;
+        if (matrixleds[i].g < 3) matrixleds[i].g = 3;
+        if (matrixleds[i].b < 9) matrixleds[i].b = 9;
+    }
+    // Subtle icy snow drift sheen along bottom edge
+    if (mh > 0) {
+        uint16_t by = mh - 1;
+        for (uint16_t x = 0; x < mw; x++) {
+            uint8_t shimmer = 22 + (sin8((uint8_t)(x * 9 + (fd_now_ms >> 5))) >> 4);
+            CRGB &px = matrixleds[matrix->XY(x, by)];
+            if (px.r < shimmer)      px.r = shimmer;
+            if (px.g < shimmer + 6)  px.g = shimmer + 6;
+            if (px.b < shimmer + 16) px.b = shimmer + 16;
+        }
+    }
+
+    float t = (float)fd_now_ms * 0.001f;
+    // Smoothly reversing left <-> right wind gusts (px/ms)
+    float wind = sinf(t * 0.65f) * 0.045f + sinf(t * 1.43f + 1.1f) * 0.018f;
+
+    static const float wind_scale[3] = { 0.45f, 0.85f, 1.30f };
+    static const CRGB  layer_col[3]  = {
+        CRGB(55, 85, 130),
+        CRGB(145, 180, 215),
+        CRGB(245, 250, 255)
+    };
+
+    for (uint8_t i = 0; i < FD_NUM_SNOW; i++) {
+        FDSnowflake &f = fd_snow[i];
+        float flutter = sinf(t * 2.6f + f.phase) * 0.0045f;
+        float vx = wind * wind_scale[f.layer] + flutter;
+        f.x += vx * delta_ms;
+        f.y += f.vy * delta_ms;
+
+        while (f.x < 0.0f)       f.x += (float)mw;
+        while (f.x >= (float)mw) f.x -= (float)mw;
+        if (f.y >= (float)mh) {
+            fd_snow_spawn(i, false);
+            continue;
+        }
+
+        // Bilinear sub-pixel plot for smooth horizontal wind motion
+        int x0 = (int)floorf(f.x);
+        int y0 = (int)floorf(f.y);
+        float fx = f.x - (float)x0;
+        float fy = f.y - (float)y0;
+        CRGB base = layer_col[f.layer];
+
+        auto plot_w = [&](int px, int py, float w) {
+            if (w <= 0.02f) return;
+            uint8_t sc = (uint8_t)(w * 255.0f);
+            CRGB c = base;
+            c.nscale8_video(sc);
+            fd_add_px(px, py, c);
+        };
+        plot_w(x0,     y0,     (1.0f - fx) * (1.0f - fy));
+        plot_w(x0 + 1, y0,     fx          * (1.0f - fy));
+        plot_w(x0,     y0 + 1, (1.0f - fx) * fy);
+        plot_w(x0 + 1, y0 + 1, fx          * fy);
+    }
+}
+
+// ============================================================================
+// 7: Santa & Reindeer over Pine Forest (slot 015)
+// Source:  Clean-room 12px-tall pixel-art sleigh, galloping reindeer, Rudolph,
+//          stardust wake, and parallax decorated pine forest for 350x12
+// Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
+// License: Apache v2.0 (project license)
+// ============================================================================
+static constexpr uint8_t FD_SANTA_SNOW = 55;
+static constexpr uint8_t FD_STARDUST   = 32;
+
+struct FDSantaFlake {
+    float x, y;
+    float vy;
+};
+struct FDStardust {
+    float x, y;
+    float vx, vy;
+    uint8_t life;
+    uint8_t hue;
+};
+static FDSantaFlake fd_santa_snow[FD_SANTA_SNOW];
+static FDStardust   fd_stardust[FD_STARDUST];
+static float        fd_santa_x = 15.0f;
+static uint8_t      fd_stardust_next = 0;
+
+static void fd_santa_init() {
+    matrix->clear();
+    fd_santa_x = 15.0f;
+    fd_stardust_next = 0;
+    for (uint8_t i = 0; i < FD_SANTA_SNOW; i++) {
+        fd_santa_snow[i].x  = (float)random16(mw);
+        fd_santa_snow[i].y  = (float)random8() * (1.0f / 256.0f) * (float)(mh > 1 ? mh - 1 : 1);
+        fd_santa_snow[i].vy = 0.0022f + (float)random8(20) * 0.00012f;
+    }
+    for (uint8_t i = 0; i < FD_STARDUST; i++) fd_stardust[i].life = 0;
+}
+
+static void fd_santa_draw_tree(int cx, uint8_t style, uint8_t tree_id) {
+    int ground_y = (int)mh - 1;
+    if (ground_y < 3) return;
+
+    // Half-widths from top tip downward (above trunk at ground_y - 1)
+    static const uint8_t w_small[4] = { 0, 1, 1, 2 };
+    static const uint8_t w_med[6]   = { 0, 1, 2, 1, 2, 2 };
+    static const uint8_t w_tall[8]  = { 0, 1, 2, 1, 2, 3, 2, 3 };
+    const uint8_t *widths = (style == 0) ? w_small : ((style == 1) ? w_med : w_tall);
+    int rows = (style == 0) ? 4 : ((style == 1) ? 6 : 8);
+    int top_y = ground_y - 1 - rows;
+
+    // Brown trunk
+    fd_set_px(cx, ground_y - 1, CRGB(72, 40, 16));
+
+    // Vary evergreen tint slightly per tree so the forest has depth
+    CRGB leaf_dark = (tree_id & 1) ? CRGB(6, 46, 16)  : CRGB(8, 56, 22);
+    CRGB leaf_mid  = (tree_id & 1) ? CRGB(12, 74, 24) : CRGB(14, 84, 34);
+    CRGB snow_tip  = CRGB(155, 180, 210);
+
+    for (int r = 0; r < rows; r++) {
+        int y = top_y + r;
+        int hw = widths[r];
+        for (int dx = -hw; dx <= hw; dx++) {
+            CRGB col = ((dx == -hw || dx == hw) && r > 0) ? leaf_dark : leaf_mid;
+            if (r == 0) {
+                // Gold topper star on every 3rd tall tree, snow cap on others
+                col = (style == 2 && (tree_id % 3 == 0)) ? CRGB(255, 210, 45) : snow_tip;
+            } else if (r == 2 && (dx == -hw || dx == hw)) {
+                col = CRGB(100, 130, 155); // light snow dusting on upper boughs
+            }
+            fd_set_px(cx + dx, y, col);
+        }
+    }
+
+    // Twinkling Christmas ornaments on half the trees
+    if ((tree_id & 1) == 0 && rows >= 6) {
+        static const CRGB orn_cols[4] = {
+            CRGB(220, 20, 25), CRGB(245, 190, 20), CRGB(30, 190, 240), CRGB(210, 40, 190)
+        };
+        for (int k = 0; k < 3; k++) {
+            int oy = top_y + 2 + k * 2;
+            if (oy >= ground_y - 1) break;
+            int ox = cx + (((tree_id + k) & 1) ? -1 : 1);
+            uint8_t pulse = 130 + (sin8((uint8_t)((fd_now_ms >> 3) + tree_id * 41 + k * 85)) >> 1);
+            CRGB oc = orn_cols[(tree_id + k) & 3];
+            oc.nscale8_video(pulse);
+            fd_set_px(ox, oy, oc);
+        }
+    }
+}
+
+static void fd_santa_draw_reindeer(int ox, int oy, uint8_t frame, bool rudolph) {
+    // 10x7 facing RIGHT: A=antler, B=body, D=legs, W=tail, C=collar, N=nose
+    static const char *const spr[2][7] = {
+        { // Frame 0: leaping (legs extended)
+            "......A.A.",
+            ".......A..",
+            ".......BB.",
+            ".WBBBBCBBN",
+            "..BBBBB...",
+            ".D....D...",
+            "D......D.."
+        },
+        { // Frame 1: mid-stride (legs tucked)
+            "......A.A.",
+            ".......A..",
+            ".......BB.",
+            ".WBBBBCBBN",
+            "..BBBBB...",
+            "...D.D....",
+            "....D.D..."
+        }
+    };
+    uint8_t nose_glow = 190 + (sin8((uint8_t)(fd_now_ms >> 2)) >> 2);
+    for (int r = 0; r < 7; r++) {
+        const char *row = spr[frame & 1][r];
+        for (int c = 0; c < 10; c++) {
+            char ch = row[c];
+            if (ch == '.') continue;
+            CRGB col;
+            switch (ch) {
+            case 'A': col = CRGB(215, 175, 95); break;
+            case 'B': col = CRGB(170, 92, 34);  break;
+            case 'D': col = CRGB(120, 62, 22);  break;
+            case 'W': col = CRGB(220, 225, 235); break;
+            case 'C': col = rudolph ? CRGB(255, 205, 35) : CRGB(225, 25, 25); break;
+            case 'N': col = rudolph ? CRGB(nose_glow, 8, 8) : CRGB(65, 35, 20); break;
+            default:  continue;
+            }
+            fd_set_px(ox + c, oy + r, col);
+        }
+    }
+    if (rudolph) {
+        // Soft red beacon glow ahead of Rudolph's nose
+        fd_add_px(ox + 10, oy + 3, CRGB(nose_glow >> 2, 0, 0));
+    }
+}
+
+static void fd_santa_draw_sleigh(int ox, int oy) {
+    // 18x8 facing RIGHT: Santa (hat, beard, suit), toy sack + gifts, red/gold sleigh
+    static const char *const spr[8] = {
+        ".......WRR........",
+        "....3..WWWW.......",
+        "...112..FFW.......",
+        "..KKK2.RRRRW......",
+        ".GKKKRRRRRR...GG..",
+        "..GRRRRRRRRRRRG...",
+        "...g.........g..G.",
+        "..GGGGGGGGGGGGGG.."
+    };
+    for (int r = 0; r < 8; r++) {
+        const char *row = spr[r];
+        for (int c = 0; c < 18; c++) {
+            char ch = row[c];
+            if (ch == '.') continue;
+            CRGB col;
+            switch (ch) {
+            case 'R': col = CRGB(235, 15, 15);  break;
+            case 'W': col = CRGB(250, 250, 255); break;
+            case 'F': col = CRGB(255, 185, 130); break;
+            case 'G': col = CRGB(255, 195, 30);  break;
+            case 'g': col = CRGB(180, 125, 15);  break;
+            case 'K': col = CRGB(140, 80, 30);   break;
+            case '1': col = CRGB(30, 215, 55);   break;
+            case '2': col = CRGB(40, 175, 255);  break;
+            case '3': col = CRGB(255, 225, 45);  break;
+            default:  continue;
+            }
+            fd_set_px(ox + c, oy + r, col);
+        }
+    }
+}
+
+static void fd_santa_draw_line(int x0, int y0, int x1, int y1, CRGB col) {
+    int dx = x1 - x0;
+    int steps = (dx < 0) ? -dx : dx;
+    if (steps == 0) {
+        fd_set_px(x0, y0, col);
+        return;
+    }
+    for (int s = 0; s <= steps; s++) {
+        int x = x0 + (dx * s) / steps;
+        int y = y0 + ((y1 - y0) * s) / steps;
+        fd_set_px(x, y, col);
+    }
+}
+
+static void fd_pat_santa(float delta_ms) {
+    float t = (float)fd_now_ms * 0.001f;
+
+    // 1. Winter night sky gradient + twinkling stars
+    for (uint16_t y = 0; y < mh; y++) {
+        CRGB sky((uint8_t)(1 + (y * 4) / (mh ? mh : 1)),
+                 (uint8_t)(3 + (y * 7) / (mh ? mh : 1)),
+                 (uint8_t)(12 + (y * 12) / (mh ? mh : 1)));
+        for (uint16_t x = 0; x < mw; x++) {
+            matrixleds[matrix->XY(x, y)] = sky;
+        }
+    }
+    for (uint16_t x = 0; x < mw; x++) {
+        if (((x * 37 + 17) % 19) == 0) {
+            uint16_t sy = (x * 13 + 5) % (mh > 5 ? 5 : mh);
+            uint8_t tw = 55 + (sin8((uint8_t)((fd_now_ms >> 4) + x * 29)) >> 1);
+            fd_add_px(x, sy, CRGB(tw, tw, (uint8_t)qadd8(tw, 25)));
+        }
+    }
+
+    // 2. Parallax decorated pine forest spanning all 350 pixels
+    int num_trees = (int)(mw / 14);
+    if (num_trees < 1) num_trees = 1;
+    int forest_scroll = (int)floorf(t * 4.5f);
+    for (int i = 0; i < num_trees; i++) {
+        int base_x = (i * (int)mw) / num_trees + ((i * 5) % 5) - 2;
+        uint8_t style = (uint8_t)((i * 7 + 1) % 3); // 0=small, 1=med, 2=tall
+        fd_santa_draw_tree(base_x - forest_scroll, style, (uint8_t)i);
+    }
+
+    // 3. Snowy ground line + occasional soft drifts
+    if (mh > 0) {
+        int gy = (int)mh - 1;
+        for (uint16_t x = 0; x < mw; x++) {
+            uint8_t sp = (sin8((uint8_t)(x * 17 + (fd_now_ms >> 5))) >> 4);
+            fd_set_px(x, gy, CRGB(125 + sp, 150 + sp, 185 + sp));
+        }
+    }
+
+    // 4. Gentle falling snow across full width
+    for (uint8_t i = 0; i < FD_SANTA_SNOW; i++) {
+        fd_santa_snow[i].x -= 0.006f * delta_ms;
+        fd_santa_snow[i].y += fd_santa_snow[i].vy * delta_ms;
+        if (fd_santa_snow[i].x < 0.0f) fd_santa_snow[i].x += (float)mw;
+        if (fd_santa_snow[i].y >= (float)(mh > 1 ? mh - 1 : 1)) {
+            fd_santa_snow[i].y = 0.0f;
+            fd_santa_snow[i].x = (float)random16(mw);
+        }
+        fd_add_px((int)fd_santa_snow[i].x, (int)fd_santa_snow[i].y, CRGB(95, 115, 145));
+    }
+
+    // 5. Advance Santa's sleigh left -> right across the full 350 px width
+    fd_santa_x += 0.026f * delta_ms; // ~26 px/sec (full 350px pass in ~13.5s)
+    if (fd_santa_x >= (float)mw) fd_santa_x -= (float)mw;
+    int sx = (int)floorf(fd_santa_x);
+    int base_y = (mh >= 12) ? 1 : 0;
+    int sy = base_y + (int)roundf(sinf(t * 3.0f) * 0.8f);
+    if (sy < 0) sy = 0;
+    if (mh >= 10 && sy > (int)mh - 10) sy = (int)mh - 10;
+
+    // 6. Update & draw sparkling golden stardust wake behind the sleigh
+    for (uint8_t s = 0; s < 2; s++) {
+        FDStardust &p = fd_stardust[fd_stardust_next++ % FD_STARDUST];
+        p.x    = fd_santa_x + (float)random8(3);
+        p.y    = (float)(sy + 5 + random8(3));
+        p.vx   = -0.008f - (float)random8(12) * 0.0008f;
+        p.vy   = ((float)random8(20) - 10.0f) * 0.00025f;
+        p.life = 180 + random8(75);
+        p.hue  = (random8() < 190) ? (34 + random8(14)) : 140; // mostly gold, hints of ice-cyan
+    }
+    for (uint8_t i = 0; i < FD_STARDUST; i++) {
+        FDStardust &p = fd_stardust[i];
+        if (p.life == 0) continue;
+        p.x += p.vx * delta_ms;
+        p.y += p.vy * delta_ms;
+        uint8_t decay = (uint8_t)(delta_ms * 0.22f);
+        if (decay == 0) decay = 1;
+        p.life = (p.life > decay) ? (p.life - decay) : 0;
+        if (p.life > 0) {
+            fd_add_px((int)floorf(p.x), (int)roundf(p.y), CHSV(p.hue, 180, p.life));
+        }
+    }
+
+    // 7. Reindeer team (6 on wide fence, fewer on narrow panels) + golden reins
+    int num_reindeer = (mw >= 140) ? 6 : ((mw >= 70) ? 3 : 1);
+    int prev_x = sx + 15;
+    int prev_y = sy + 4;
+    CRGB rein_col(190, 145, 30);
+    int rx_arr[6], ry_arr[6];
+    for (int r = 0; r < num_reindeer; r++) {
+        rx_arr[r] = sx + 22 + r * 14;
+        int ry = base_y + 1 + (int)roundf(sinf(t * 3.6f - (float)r * 0.75f) * 0.9f);
+        if (ry < 0) ry = 0;
+        if (mh >= 9 && ry > (int)mh - 9) ry = (int)mh - 9;
+        ry_arr[r] = ry;
+        fd_santa_draw_line(prev_x, prev_y, rx_arr[r] + 6, ry + 3, rein_col);
+        prev_x = rx_arr[r] + 6;
+        prev_y = ry + 3;
+    }
+
+    // 8. Draw sleigh and animated galloping reindeer on top of reins
+    fd_santa_draw_sleigh(sx, sy);
+    for (int r = 0; r < num_reindeer; r++) {
+        uint8_t gallop = (uint8_t)(((fd_now_ms / 160) + (uint32_t)r) & 1);
+        fd_santa_draw_reindeer(rx_arr[r], ry_arr[r], gallop, r == (num_reindeer - 1));
+    }
+}
+
 static void fd_reset(uint32_t demo) {
     fd_now_ms = 0;
     fd_tron_accum = 0.0f;
     if (mw == 0 || mh == 0) return;
-    if (demo == 3) {
+    if (demo == 0) {
+        fd_snow_init();
+    } else if (demo == 4) {
         matrix->clear();
         for (uint8_t i = 0; i < FD_NUM_METEORS; i++) fd_meteor_spawn(i, true);
-    } else if (demo == 4) {
-        fd_tron_init();
     } else if (demo == 5) {
+        fd_tron_init();
+    } else if (demo == 6) {
         fd_fish_init();
+    } else if (demo == 7) {
+        fd_santa_init();
     }
 }
 
@@ -438,12 +851,14 @@ static void fd_render(uint32_t demo, float delta_ms) {
     if (mw == 0 || mh == 0) return;
     fd_now_ms += (uint32_t)delta_ms;
     switch (demo) {
-    case 0: fd_pat_pacifica((uint32_t)delta_ms); break;
-    case 1: fd_pat_dna(); break;
-    case 2: fd_pat_aurora_curtains(); break;
-    case 3: fd_pat_meteor_race(delta_ms); break;
-    case 4: fd_pat_tron(delta_ms); break;
-    case 5: fd_pat_fish_school(delta_ms); break;
+    case 0: fd_pat_windy_snow(delta_ms); break;
+    case 1: fd_pat_pacifica((uint32_t)delta_ms); break;
+    case 2: fd_pat_dna(); break;
+    case 3: fd_pat_aurora_curtains(); break;
+    case 4: fd_pat_meteor_race(delta_ms); break;
+    case 5: fd_pat_tron(delta_ms); break;
+    case 6: fd_pat_fish_school(delta_ms); break;
+    case 7: fd_pat_santa(delta_ms); break;
     default: break;
     }
 }
