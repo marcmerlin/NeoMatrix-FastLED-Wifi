@@ -8,7 +8,7 @@
 static uint32_t fd_now_ms = 0;
 
 // ============================================================================
-// 1: Pacifica (slot 009)
+// 1: Pacifica (slot 181)
 // Source:  FastLED official example Pacifica.ino
 //          https://github.com/FastLED/FastLED/blob/master/examples/Pacifica/Pacifica.ino
 // Authors: Mark Kriegsman, Mary Corey March, Jason Coon (2019); 2D row-shift adaptation here
@@ -91,7 +91,7 @@ static void fd_pat_pacifica(uint32_t dt) {
 }
 
 // ============================================================================
-// 2: Horizontal DNA Double Helix (slot 010)
+// 2: Horizontal DNA Double Helix (slot 182)
 // Source:  Clean-room implementation for 350x12 (inspired by classic LED matrix
 //          DNA helix effects such as WLED 2D DNA)
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -156,7 +156,7 @@ static void fd_pat_dna() {
 }
 
 // ============================================================================
-// 3: Aurora Borealis Curtains (slot 011)
+// 3: Aurora Borealis Curtains (slot 183)
 // Source:  Clean-room implementation using FastLED inoise16 (inspired by
 //          classic Aurora Borealis LED curtain effects)
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -187,7 +187,7 @@ static void fd_pat_aurora_curtains() {
 }
 
 // ============================================================================
-// 4: Meteor Race (slot 012)
+// 4: Meteor Race (slot 184)
 // Source:  Clean-room multi-row implementation inspired by the classic FastLED
 //          MeteorRain effect (Tweaking4All / Hans Luijten concept)
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -235,7 +235,7 @@ static void fd_pat_meteor_race(float delta_ms) {
 }
 
 // ============================================================================
-// 5: Tron Light Cycles (slot 013)
+// 5: Tron Light Cycles (slot 185)
 // Source:  Clean-room implementation for 350x12 (inspired by classic Tron
 //          Light Cycles / LED matrix trail-avoidance demos)
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -327,7 +327,7 @@ static void fd_pat_tron(float delta_ms) {
 }
 
 // ============================================================================
-// 6: Neon Fish School (Boids) (slot 014)
+// 6: Neon Fish School (Boids) (slot 186)
 // Source:  Clean-room implementation of Craig Reynolds' Boids flocking
 //          algorithm (1986) adapted for 350x12
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
@@ -440,7 +440,7 @@ static inline void fd_add_px(int x, int y, CRGB c) {
 }
 
 // ============================================================================
-// 0: Windy Snowflakes (slot 008)
+// 0: Windy Snowflakes (slot 180)
 // Source:  Clean-room 3-layer parallax windblown snow for 350x12
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
 // License: Apache v2.0 (project license)
@@ -537,7 +537,7 @@ static void fd_pat_windy_snow(float delta_ms) {
 }
 
 // ============================================================================
-// 7: Santa & Reindeer over Pine Forest (slot 015)
+// 7: Santa & Reindeer over Pine Forest (slot 187)
 // Source:  Clean-room 12px-tall pixel-art sleigh, galloping reindeer, Rudolph,
 //          stardust wake, and parallax decorated pine forest for 350x12
 // Author:  Written fresh for NeoMatrix-FastLED-IR (Marc MERLIN / Antigravity)
