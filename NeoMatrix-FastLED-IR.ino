@@ -6043,7 +6043,7 @@ void showip() {
 #ifdef WIFI
     DISPLAYTEXT = (WiFi.getMode() == WIFI_AP) ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
     #ifdef NVRAM
-        DISPLAYTEXT = DISPLAYTEXT + "\n" + (WIFI_SLAVE_MODE ? "Slave" : WIFI_FORCEAP_MODE ? "ForceAP" : "Master") +  "\n" + get_hostname();
+        DISPLAYTEXT = DISPLAYTEXT + "\n" + (WIFI_SLAVE_MODE ? ">> Slave <<" : WIFI_FORCEAP_MODE ? ">> ForceAP <<" : ">> Master <<") +  "\n" + get_hostname();
     #endif
     String serial_text = DISPLAYTEXT;
     serial_text.replace("\n", "\\");
