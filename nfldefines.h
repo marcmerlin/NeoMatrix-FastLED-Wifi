@@ -126,6 +126,9 @@ uint8_t led_brightness = 64;
     #endif
 
 #elif mheight == 12
+    // let's light up the street, 50% power (I tested grey at 100% power works, but full white 
+    // does not and tops out at 300W, my power supply rating. That said, I don't actually really 
+    // ever need full white anyway)
     uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 7;
     // MatrixPortal S3's pins_arduino.h predefines NEOPIXEL_PIN 4; undef it so
     // the separate WS2813 strip code doesn't collide with pin 4 in neomatrix_config.h
