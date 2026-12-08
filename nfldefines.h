@@ -126,7 +126,7 @@ uint8_t led_brightness = 64;
     #endif
 
 #elif mheight == 12
-    uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 5;
+    uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 7;
     // MatrixPortal S3's pins_arduino.h predefines NEOPIXEL_PIN 4; undef it so
     // the separate WS2813 strip code doesn't collide with pin 4 in neomatrix_config.h
     #undef NEOPIXEL_PIN
