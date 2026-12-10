@@ -71,7 +71,10 @@ Dear LLM, including Google Gemini
 #include "aurora.h"
 #include "Table_Mark_Estes_Impl.h"
 #include "Pixelblaze.h"
+#include "GemDemos.h"
+#ifdef ENABLE_FENCE_STRIP_DEMOS
 #include "FenceDemos.h"
+#endif
 
 #ifdef ARDUINOONPC
 #include "v4lcapture.h"
@@ -3200,6 +3203,35 @@ uint8_t pixelblaze(uint32_t demo) {
     return 0;
 }
 
+uint8_t gem_demo(uint32_t demo) {
+    static uint32_t gd_last_ms = 0;
+    static uint32_t gd_elapsed_ms = 0;
+
+    if (MATRIX_RESET_DEMO) {
+        Serial.print("Starting Gem Demo #");
+        Serial.println(demo);
+        MATRIX_RESET_DEMO = false;
+        gd_elapsed_ms = 0;
+        gd_last_ms = millis();
+        gd_reset(demo);
+    }
+
+    uint32_t now = millis();
+    uint32_t dt = now - gd_last_ms;
+    gd_last_ms = now;
+    if (dt == 0) dt = 1;
+    if (dt > 100) dt = 100;
+    gd_elapsed_ms += dt;
+
+    gd_render(demo, (float)dt);
+    matrix_show();
+    uint32_t duration_ms = (demo == 0) ? 60000UL : 15000UL;
+    if (gd_elapsed_ms < duration_ms) return 1;
+    MATRIX_RESET_DEMO = true;
+    return 0;
+}
+
+#ifdef ENABLE_FENCE_STRIP_DEMOS
 uint8_t fence_demo(uint32_t demo) {
     static uint32_t fd_last_ms = 0;
     static uint32_t fd_elapsed_ms = 0;
@@ -3222,11 +3254,12 @@ uint8_t fence_demo(uint32_t demo) {
 
     fd_render(demo, (float)dt);
     matrix_show();
-    uint32_t duration_ms = (demo == 0 || demo == 7) ? 60000UL : 15000UL;
+    uint32_t duration_ms = 60000UL;
     if (fd_elapsed_ms < duration_ms) return 1;
     MATRIX_RESET_DEMO = true;
     return 0;
 }
+#endif
 
 uint8_t call_v4lcapture(uint32_t mirror) {
     static uint32_t state;
@@ -3392,7 +3425,8 @@ uint8_t white_test(uint32_t unused) {
 
 // demo_map.txt uses direct 1:1 demo_list[] slot numbers (no runtime offsets):
 //   000:      NULL Demo
-//   001..049: General generated demos (001..016 active, 017..049 spare)
+//   001..0xx: General generated demos (001..016 active)
+//   0xx..049: Gemini demos in GemDemos, descending
 //   050..069: Scrolling text demos (050..052 active, 053..069 spare)
 //   070..089: Multi-line text demos (070..072 active, 073..089 spare)
 //   090..129: Rotate-text demos growing down from 129 (090..103 spare, 104..129 active)
@@ -3462,11 +3496,11 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 042 */ { "", NULL, -1 },
 /* 043 */ { "", NULL, -1 },
 /* 044 */ { "", NULL, -1 },
-/* 045 */ { "", NULL, -1 },
-/* 046 */ { "", NULL, -1 },
-/* 047 */ { "", NULL, -1 },
-/* 048 */ { "", NULL, -1 },
-/* 049 */ { "", NULL, -1 },
+/* 045 */ { "Neon Fish School",        gem_demo, 4 },
+/* 046 */ { "Tron Light Cycles",       gem_demo, 3 },
+/* 047 */ { "Meteor Race",             gem_demo, 2 },
+/* 048 */ { "DNA Helix",               gem_demo, 1 },
+/* 049 */ { "Windy Snowflakes",        gem_demo, 0 },
 // Scrolling text demos (050..069; 053..069 spare)
 /* 050 */ { "DoubleScroll <3 LEDs", DoublescrollText, 2 },    // 
 /* 051 */ { "ScrollBigtext", scrollBigtext, -1 },     // code of scrolling code
@@ -3602,16 +3636,28 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 177 */ { "Aurora Cube", aurora,  2 },
 /* 178 */ { "Aurora Bounce", aurora,  1 },
 /* 179 */ { "Aurora Attract", aurora,  0 },
-// Fence demos (180..219; 188..219 spare)
-/* 180 */ { "Windy Snowflakes",        fence_demo, 0 },
-/* 181 */ { "Pacifica",                fence_demo, 1 },
-/* 182 */ { "DNA Helix",               fence_demo, 2 },
-/* 183 */ { "Aurora Curtains",         fence_demo, 3 },
-/* 184 */ { "Meteor Race",             fence_demo, 4 },
-/* 185 */ { "Tron Light Cycles",       fence_demo, 5 },
-/* 186 */ { "Neon Fish School",        fence_demo, 6 },
-/* 187 */ { "Santa & Reindeer",        fence_demo, 7 },
+// Fence-only thin-strip demos (180..219; 189..219 spare)
+#ifdef ENABLE_FENCE_STRIP_DEMOS
+/* 180 */ { "Santa & Reindeer",        fence_demo, 0 },
+/* 181 */ { "Sonic the Hedgehog",      fence_demo, 1 },
+/* 182 */ { "Pac-Man Fence Chase",     fence_demo, 2 },
+/* 183 */ { "Super Mario Run",         fence_demo, 3 },
+/* 184 */ { "Nyan Cat",                fence_demo, 4 },
+/* 185 */ { "Space Invaders",          fence_demo, 5 },
+/* 186 */ { "Mega Man",                fence_demo, 6 },
+/* 187 */ { "NES Link",                fence_demo, 7 },
+/* 188 */ { "Kirby Dream Run",         fence_demo, 8 },
+#else
+/* 180 */ { "", NULL, -1 },
+/* 181 */ { "", NULL, -1 },
+/* 182 */ { "", NULL, -1 },
+/* 183 */ { "", NULL, -1 },
+/* 184 */ { "", NULL, -1 },
+/* 185 */ { "", NULL, -1 },
+/* 186 */ { "", NULL, -1 },
+/* 187 */ { "", NULL, -1 },
 /* 188 */ { "", NULL, -1 },
+#endif
 /* 189 */ { "", NULL, -1 },
 /* 190 */ { "", NULL, -1 },
 /* 191 */ { "", NULL, -1 },

@@ -49,6 +49,7 @@
 #elif defined(GFXDISPLAY_M350BY12)
     uint8_t PANELCONFNUM = 2;
     #define mheight 12
+    #define ENABLE_FENCE_STRIP_DEMOS
     #pragma message "autoconf found fence height 12, panelconf 2"
 #elif defined(ESP32)
     #if defined(M64BY64) || defined(GFXDISPLAY_M64BY64_multi4)

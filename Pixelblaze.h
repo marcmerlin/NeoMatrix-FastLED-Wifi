@@ -167,6 +167,7 @@ static void pb_pat_color_bands() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 278
 // 1: slow color shift (1D)
 static void pb_pat_slow_color_shift() {
     float t1 = pb_time(0.15f) * PB_PI2;
@@ -218,6 +219,7 @@ static void pb_pat_kitt(float delta_ms) {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 276
 // 3: edgeburst (1D)
 static void pb_pat_edgeburst() {
     float t1 = pb_triangle(pb_time(0.1f));
@@ -231,6 +233,7 @@ static void pb_pat_edgeburst() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 275
 // 4: marching rainbow (1D)
 static void pb_pat_marching_rainbow() {
     float t1 = pb_time(0.1f);
@@ -246,6 +249,7 @@ static void pb_pat_marching_rainbow() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 274
 // 5: rainbow melt (1D)
 static void pb_pat_rainbow_melt() {
     float t1 = pb_time(0.1f);
@@ -281,6 +285,7 @@ static void pb_pat_wavy_bands(float delta_ms) {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 272
 // 7: _Halloween Wavy Bands 2D
 static void pb_pat_halloween_wavy_bands(float delta_ms) {
     static const float myColors[10] = {
@@ -336,6 +341,7 @@ static void pb_pat_xorcery() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 270
 // 9: _Plasma 3D
 static void pb_pat_plasma_3d() {
     float t1 = pb_time(0.1f);
@@ -363,6 +369,7 @@ static void pb_pat_plasma_3d() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 269
 // 10: _honeycomb 3D
 static void pb_pat_honeycomb_3d() {
     const float tf = 5.0f;
@@ -387,6 +394,7 @@ static void pb_pat_honeycomb_3d() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 268
 // 11: _Sierpinski Rainbow 2D
 static void pb_pat_sierpinski_rainbow() {
     float t1 = pb_time(0.1f);
@@ -408,6 +416,7 @@ static void pb_pat_sierpinski_rainbow() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 267
 // 12: _Sinpulse 3D
 static void pb_pat_sinpulse_3d() {
     float t1 = pb_time(0.05f) * PB_PI2;
@@ -481,6 +490,7 @@ static void pb_pat_color_twinkles() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 264
 // 15: glitch bands (1D)
 static void pb_pat_glitch_bands() {
     float t1 = pb_time(0.1f) * PB_PI2;
@@ -524,6 +534,7 @@ static void pb_pat_millipede() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 262
 // 17: opposites (1D)
 static void pb_pat_opposites() {
     float t1 = pb_time(6.0f / 65.536f);
@@ -582,6 +593,7 @@ static void pb_pat_firework_dust() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 259
 // 20: sparks (1D)
 static void pb_pat_sparks(float delta_ms) {
     uint16_t len = (mw < PB_MAX_1D) ? mw : PB_MAX_1D;
@@ -615,6 +627,7 @@ static void pb_pat_sparks(float delta_ms) {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 258
 // 21: sparks center (1D)
 static void pb_pat_sparks_center(float delta_ms) {
     uint16_t len = (mw < PB_MAX_1D) ? mw : PB_MAX_1D;
@@ -649,6 +662,7 @@ static void pb_pat_sparks_center(float delta_ms) {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 257
 // 22: blink fade (1D)
 static void pb_pat_blink_fade(float delta_ms) {
     uint16_t len = (mw < PB_MAX_1D) ? mw : PB_MAX_1D;
@@ -666,6 +680,7 @@ static void pb_pat_blink_fade(float delta_ms) {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 256
 // 23: block reflections (1D)
 static void pb_pat_block_reflections() {
     float t1 = pb_time(0.1f);
@@ -684,6 +699,7 @@ static void pb_pat_block_reflections() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 255
 // 24: honeycomb 2D/3D (replaced removed sparkfire)
 static void pb_pat_honeycomb_2d() {
     const float tf = 5.0f;
@@ -731,6 +747,7 @@ static void pb_pat_spiral_twirls() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 253
 // 26: _Perlin Kaleidoscope 2D
 static void pb_pat_perlin_kaleidoscope(float delta_ms) {
     pb_wavy_timebase = fmodf(pb_wavy_timebase + delta_ms * 0.001f, 3600.0f);
@@ -814,6 +831,7 @@ static void pb_pat_matrix_rain(float delta_ms) {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 249
 // 30: _perlin fire wind tunnel
 static void pb_pat_perlin_fire_tunnel() {
     float t1 = pb_time(0.1f);
@@ -842,6 +860,7 @@ static void pb_pat_perlin_fire_tunnel() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 248
 // 31: _Coronal Mass Ejection 2D sliders
 static void pb_pat_cme() {
     float t1 = pb_time(0.2f);
@@ -887,6 +906,7 @@ static void pb_pat_line_dancer(float delta_ms) {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 246
 // 33: _Shimmer Crossfade 2D
 static void pb_pat_shimmer_crossfade() {
     const float secPerMode = 5.0f;
@@ -1010,6 +1030,7 @@ static void pb_pat_ice_floes(float delta_ms) {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 243
 // 36: _Traffic 2D
 static void pb_pat_traffic(float delta_ms) {
     pb_wavy_timebase = fmodf(pb_wavy_timebase + delta_ms / (1000.0f * 2.25f), 3600.0f);
@@ -1048,6 +1069,7 @@ static void pb_pat_color_fade_pulse() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 240
 // 39: color twinkle bounce (1D)
 static void pb_pat_color_twinkle_bounce() {
     float s1 = 5.0f * sinf(pb_time(0.05f) * PB_PI2);
@@ -1061,6 +1083,7 @@ static void pb_pat_color_twinkle_bounce() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 239
 // 40: green ripple reflections (1D)
 static void pb_pat_green_ripple() {
     const float PI10 = PB_PI2 * 5.0f;
@@ -1093,6 +1116,7 @@ static void pb_pat_rainbow_fonts() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 237
 // 42: spin cycle (1D)
 static void pb_pat_spin_cycle() {
     float t1 = pb_time(0.1f);
@@ -1129,6 +1153,7 @@ static void pb_pat_cube_fire_3d() {
     }
 }
 
+// MARKED FOR DELETION (replace with a better demo in the same slot later) - slot 235
 // 44: fast pulse 2D/3D
 static void pb_pat_fast_pulse() {
     float t1 = pb_time(0.1f);
@@ -1207,7 +1232,11 @@ static void pb_pat_raindrops(float delta_ms) {
         uint16_t rx = 1 + random16(rw - 2);
         uint16_t ry = 1 + random16(rh - 2);
         pb_fire[pb_fire_cur][rx][ry] = 1.0f;
-        pb_next_drop = 120.0f + pb_randf(380.0f);
+        if (rx > 1)      pb_fire[pb_fire_cur][rx - 1][ry] = pb_clamp(pb_fire[pb_fire_cur][rx - 1][ry] + 0.65f, -1.0f, 1.0f);
+        if (rx < rw - 2) pb_fire[pb_fire_cur][rx + 1][ry] = pb_clamp(pb_fire[pb_fire_cur][rx + 1][ry] + 0.65f, -1.0f, 1.0f);
+        if (ry > 1)      pb_fire[pb_fire_cur][rx][ry - 1] = pb_clamp(pb_fire[pb_fire_cur][rx][ry - 1] + 0.65f, -1.0f, 1.0f);
+        if (ry < rh - 2) pb_fire[pb_fire_cur][rx][ry + 1] = pb_clamp(pb_fire[pb_fire_cur][rx][ry + 1] + 0.65f, -1.0f, 1.0f);
+        pb_next_drop = 70.0f + pb_randf(160.0f);
         pb_drop_timer = 0.0f;
     }
     pb_sim_timer += delta_ms;
@@ -1219,8 +1248,8 @@ static void pb_pat_raindrops(float delta_ms) {
         for (uint16_t x = 1; x < rw - 1; x++) {
             for (uint16_t y = 1; y < rh - 1; y++) {
                 float val = (pb_fire[src][x - 1][y] + pb_fire[src][x + 1][y] +
-                             pb_fire[src][x][y - 1] + pb_fire[src][x][y + 1]) * 0.48f - pb_fire[dst][x][y];
-                pb_fire[dst][x][y] = pb_clamp(val * 0.88f, -1.0f, 1.0f);
+                             pb_fire[src][x][y - 1] + pb_fire[src][x][y + 1]) * 0.50f - pb_fire[dst][x][y];
+                pb_fire[dst][x][y] = pb_clamp(val * 0.955f, -1.0f, 1.0f);
             }
         }
     }
@@ -1230,10 +1259,10 @@ static void pb_pat_raindrops(float delta_ms) {
         if (fy >= rh) fy = rh - 1;
         for (uint16_t px = 0; px < mw; px++) {
             uint16_t fx = px % rw;
-            float bri = pb_clamp(0.3f + pb_fire[cur][fx][fy], 0.0f, 1.0f);
-            bri = bri * bri;
+            float w = pb_fire[cur][fx][fy];
+            float bri = pb_clamp(0.26f + w * 2.6f + fabsf(w) * 1.4f, 0.14f, 1.0f);
             float bg = 0.58f + 0.08f * pb_wave((float)fx * 0.06f + (float)fy * 0.14f);
-            matrixleds[matrix->XY(px, py)] = pb_hsv(bg, 1.3f - bri, bri);
+            matrixleds[matrix->XY(px, py)] = pb_hsv(bg, 1.25f - bri * 0.70f, bri);
         }
     }
 }
