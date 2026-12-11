@@ -6288,6 +6288,20 @@ void setup() {
 	}
     }
 #endif
+#ifdef ARDUINOONPC
+    if (FILE *f = fopen(FS_PREFIX "firstdemo", "r")) {
+	int firstdemo;
+	if (fscanf(f, "%d", &firstdemo) == 1 && firstdemo >= 0 && firstdemo < DEMO_ARRAY_SIZE) {
+	    uint16_t idx = demo_mapping[firstdemo].reverse;
+	    if (idx <= CFG_LAST_INDEX) {
+		MATRIX_STATE = idx;
+		Serial.print("Read " FS_PREFIX "firstdemo: starting on demo ");
+		Serial.println(firstdemo);
+	    }
+	}
+	fclose(f);
+    }
+#endif
     MATRIX_DEMO = demo_mapping[MATRIX_STATE].mapping;
     Serial.print("First playable demo: ");
     Serial.print(MATRIX_STATE);
