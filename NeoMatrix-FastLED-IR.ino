@@ -144,6 +144,7 @@ uint8_t SHOW_DEMO_SUBSET = 0;
 bool MATRIX_RESET_DEMO = true;
 
 // Different panel configurations: 24x32, 64x64 (BM), 64x96 (BM), 64x96 (Trance), 128x192
+// 24x32 is not dead, it can still be used with an ESP32
 #define CONFIGURATIONS 6
 // PANELCONFNUM is set in nfldefine
 const char *panelconfnames[CONFIGURATIONS] = {
@@ -4389,15 +4390,17 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
 		MATRIX_STATE = (MATRIX_STATE % (DEMO_LAST_IDX+1));
 		Serial.print(MATRIX_STATE);
 		MATRIX_DEMO = demo_mapping[MATRIX_STATE].mapping;
-		if (SHOW_DEMO_SUBSET == 1) {
-		    Serial.print(" (bestof1 mode) ");
-		    if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 2) break;
-		} else if (SHOW_DEMO_SUBSET == 2) {
-		    Serial.print(" (bestof2 mode) ");
-		    if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 4) break;
-		} else {
-		    Serial.print(" (full mode) ");
-		    if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 1) break;
+		if (demo_list[demoidx(MATRIX_DEMO)].func != NULL) {
+		    if (SHOW_DEMO_SUBSET == 1) {
+			Serial.print(" (bestof1 mode) ");
+			if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 2) break;
+		    } else if (SHOW_DEMO_SUBSET == 2) {
+			Serial.print(" (bestof2 mode) ");
+			if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 4) break;
+		    } else {
+			Serial.print(" (full mode) ");
+			if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 1) break;
+		    }
 		}
 		// If we're here for a demo # that doesn't exist, looping will not change
 		// the demo number, so force a change.
@@ -5808,8 +5811,8 @@ void read_config_index() {
 	demo_mapping[index].enabled[3] = d96;
 	demo_mapping[index].enabled[4] = d192;
 	demo_mapping[index].enabled[5] = d192b;
-	if ((demo_list[demoidx(dmap)].name == NULL || demo_list[demoidx(dmap)].name[0] == '\0' || demo_list[demoidx(dmap)].func == NULL) && (d32+d64+d96bm+d96+d192+d192b)) {
-	    memset(demo_mapping[index].enabled, 0, sizeof(demo_mapping[index].enabled));
+	if ((demo_list[demoidx(dmap)].name == NULL || demo_list[demoidx(dmap)].name[0] == '\0' || demo_list[demoidx(dmap)].func == NULL) && demo_mapping[index].enabled[PANELCONFNUM]) {
+	    demo_mapping[index].enabled[PANELCONFNUM] = 0;
 	    if (undef_cnt == 0) { first_undef_idx = index; first_undef_dmap = dmap; }
 	    undef_cnt++;
 	    Serial.print("Error ");
@@ -5819,28 +5822,24 @@ void read_config_index() {
 	    delay((uint32_t) 100);
 	    continue;
 	}
-    //#define DEBUG_CFG_READ
-    #ifdef DEBUG_CFG_READ
-	#ifdef ESP32
-	    Serial.printf("%3d: %d, %d, %d, %d, %d, %d -> %3d (ena:%d) => ", index, d32, d64, d96bm, d96, d192, d192b,
-			  dmap, demo_mapping[index].enabled[PANELCONFNUM]);
-	#elif ARDUINOONPC
-	           printf("%3d: %d, %d, %d, %d, %d, %d -> %3d (ena:%d) => ", index, d32, d64, d96bm, d96, d192, d192b,
-			  dmap, demo_mapping[index].enabled[PANELCONFNUM]);
-	#else
-	    Serial.print(index);
-	    Serial.print(" ");
-	    Serial.print(dmap);
-	    Serial.print(" ");
-	    Serial.print(demo_mapping[index].enabled[PANELCONFNUM]);
-	    Serial.print(" ");
-	#endif
-	    if (demo_list[demoidx(dmap)].name != NULL) {
-		Serial.print(demo_list[demoidx(dmap)].name);
-	    } else {
-		Serial.print("undefined");
-	    }
-    #endif
+
+        bool showconfline=demo_mapping[index].enabled[PANELCONFNUM];
+        //#define DEBUG_CFG_READ 1
+        #ifdef DEBUG_CFG_READ
+        #if DEBUG_CFG_READ > 1
+            showconfline=1;
+        #endif
+            if (showconfline) {
+                Serial.printf("%3d: %d, %d, %d, %d, %d, %d -> %3d (ena:%d) => ", 
+                              index, d32, d64, d96bm, d96, d192, d192b,
+                              dmap, demo_mapping[index].enabled[PANELCONFNUM]);
+                if (demo_list[demoidx(dmap)].name != NULL) {
+                    Serial.print(demo_list[demoidx(dmap)].name);
+                } else {
+                    Serial.print("undefined");
+                }
+            }
+        #endif
 	// reverse position mapping used in setup_wifi dropdown creation
 	demo_mapping[dmap].reverse = index;
 	if (demo_mapping[index].enabled[PANELCONFNUM] && demo_list[demoidx(dmap)].func == NULL) {
@@ -5851,7 +5850,7 @@ void read_config_index() {
 	    continue;
 	}
     #ifdef DEBUG_CFG_READ
-	Serial.println("");
+        if (showconfline) Serial.println();
     #endif
 	// keep track of the last line read (0 based)
 	CFG_LAST_INDEX = index;

@@ -134,17 +134,20 @@ uint8_t led_brightness = 64;
     // MatrixPortal S3's pins_arduino.h predefines NEOPIXEL_PIN 4; undef it so
     // the separate WS2813 strip code doesn't collide with pin 4 in neomatrix_config.h
     #undef NEOPIXEL_PIN
+    #define DEBUG_CFG_READ 1
 #elif mheight == 64
     uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 6;
     // Make the burning man 64x64 brighter by default, we have a big power supply :)
     // Prevent board variant pins_arduino.h from enabling the separate strip without STRIP_NUM_LEDS
     #undef NEOPIXEL_PIN
+    #define DEBUG_CFG_READ 1
 
 #elif mheight == 32
     #define STRIP_NUM_LEDS LED_LENGTH
     CRGB leds[STRIP_NUM_LEDS];
     uint8_t DFL_MATRIX_BRIGHTNESS_LEVEL = 7;
     #define NEOPIXEL_PIN 13
+    #define DEBUG_CFG_READ 1
 #else
     #error "unknown matrix height, no idea what demos to run"
 #endif
