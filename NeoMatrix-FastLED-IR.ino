@@ -138,8 +138,8 @@ bool ROTATE_TEXT = true;
 // By default DJ images get scrolled a bit to add movement
 bool SCROLL_IMAGE = true;
 
-// show all demos by default, 1 and 2 are to kinds of bestof
-uint8_t SHOW_DEMO_SUBSET = 0;
+// 0=all enabled (&1), 1=bestof1 (&2, default), 2=bestof2 (&4), 3=bestof3 (&8)
+uint8_t SHOW_DEMO_SUBSET = 1;
 
 bool MATRIX_RESET_DEMO = true;
 
@@ -178,7 +178,7 @@ typedef struct mapping_entry_ {
     // swapped to a different slot)
     // get filled with dmap which is the the one colum before last in demo_map.txt
     uint16_t mapping;
-    // 1: enabled, 2: bestof1, 4: bestof2. 3, 5, or 7 possible
+    // hex 0..F: 1: enabled, 2: bestof1, 4: bestof2, 8: bestof3
     uint8_t enabled[CONFIGURATIONS];
     // allow reversing a demo to its original index (each demo points to its new
     // slot and that new slot as an index back with .reverse)
@@ -521,10 +521,11 @@ void help() {
     Serial.println("esp32/Rpi (uppercase)");
     Serial.println("'n/N' next");
     Serial.println("'p/P' previous");
-    Serial.println("'b/B' Bestof1");
-    Serial.println("'y/Y' Bestof2");
+    Serial.println("'j/J' Bestof1");
+    Serial.println("'k/K' Bestof2");
+    Serial.println("'l/L' Bestof3");
     Serial.println("'a/A' All Demos");
-    Serial.println("'x/X' changePanelConf 2");
+    Serial.println("'b/B' changePanelConf 2");
     Serial.println("'c/C' changePanelConf 3");
     Serial.println("'d/D' changePanelConf 4");
     Serial.println("'e/E' changePanelConf 5 (special demos)");
@@ -4397,6 +4398,9 @@ void matrix_change(int16_t demo, bool directmap=false, int16_t loop=-1) {
 		    } else if (SHOW_DEMO_SUBSET == 2) {
 			Serial.print(" (bestof2 mode) ");
 			if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 4) break;
+		    } else if (SHOW_DEMO_SUBSET == 3) {
+			Serial.print(" (bestof3 mode) ");
+			if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 8) break;
 		    } else {
 			Serial.print(" (full mode) ");
 			if (demo_mapping[MATRIX_STATE].enabled[PANELCONFNUM] & 1) break;
@@ -4625,17 +4629,21 @@ void process_config(bool show_summary=false) {
     DEMO_CNT = 0;
     BEST_CNT = 0;
     DEMO_LAST_IDX = 0;
-    
+    uint8_t subset_mask = (SHOW_DEMO_SUBSET <= 3) ? (uint8_t)(1u << SHOW_DEMO_SUBSET) : 1u;
+    uint16_t first_any = 0;
+
     for (uint16_t index = 0; index <= CFG_LAST_INDEX; index++) {
 	if (demo_mapping[index].enabled[PANELCONFNUM] & 2) BEST_CNT++;
 	// keep track of the highest demo index for modulo in matrix_change
 	if (demo_mapping[index].enabled[PANELCONFNUM]) {
-	    if (! MATRIX_STATE) MATRIX_STATE = index; // find first playable demo
+	    if (!first_any) first_any = index;
+	    if (!MATRIX_STATE && (demo_mapping[index].enabled[PANELCONFNUM] & subset_mask)) MATRIX_STATE = index;
 	    DEMO_CNT++;
 	    DEMO_LAST_IDX = index;
 	    //Serial.print(index); Serial.print(" "); Serial.print(DEMO_CNT); Serial.print(" "); Serial.println(DEMO_LAST_IDX);
 	}
     }
+    if (!MATRIX_STATE && first_any) MATRIX_STATE = first_any;
     if (show_summary) {
 	Serial.println("vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv");
 	Serial.print("Number of Demos enabled: ");
@@ -4655,8 +4663,10 @@ void process_config(bool show_summary=false) {
 
 
 void changeBestOf(uint8_t bestof) {
+    if (bestof > 3) bestof = 3;
     SHOW_DEMO_SUBSET = bestof;
 #ifdef WIFI
+    rebuild_main_page();
     rebuild_advanced_page();
 #endif
 }
@@ -4883,8 +4893,9 @@ void Serial_Handler() {
 	    else if (readchar == 'h') { help(); goto endserial; }
 	    else if (readchar == 'n') { Serial.println("Serial => next");	matrix_change(DEMO_NEXT); goto endserial; }
 	    else if (readchar == 'p') { Serial.println("Serial => previous");   matrix_change(DEMO_PREV); goto endserial; }
-	    else if (readchar == 'y') { Serial.println("Serial => Bestof2");	changeBestOf(2); goto endserial; }
-	    else if (readchar == 'b') { Serial.println("Serial => Bestof1");	changeBestOf(1); goto endserial; }
+	    else if (readchar == 'l') { Serial.println("Serial => Bestof3");	changeBestOf(3); goto endserial; }
+	    else if (readchar == 'k') { Serial.println("Serial => Bestof2");	changeBestOf(2); goto endserial; }
+	    else if (readchar == 'j') { Serial.println("Serial => Bestof1");	changeBestOf(1); goto endserial; }
 	    else if (readchar == 'a') { Serial.println("Serial => All Demos");  changeBestOf(0); goto endserial; }
 	    else if (readchar == 'z') { Serial.println("Serial => Rotating Text"); ROTATE_TEXT = true; goto endserial; }
 	    else if (readchar == 'Z') { Serial.println("Serial => Stable Text");   ROTATE_TEXT = false; goto endserial; }
@@ -4908,10 +4919,11 @@ void Serial_Handler() {
 	    else if (readchar == '<') { Serial.println("ESP => dim"   );        send_serial("-"); change_brightness(-1); goto endserial; }
 	    else if (readchar == '>') { Serial.println("ESP => bright");        send_serial("+"); change_brightness(+1); goto endserial; }
 	    else if (readchar == 'F') { Serial.println("ESP => togglefps");	send_serial("f"); SHOW_LAST_FPS = !SHOW_LAST_FPS; goto endserial; }
-	    else if (readchar == 'Y') { Serial.println("ESP => Bestof2");	send_serial("y"); changeBestOf(2); goto endserial; }
-	    else if (readchar == 'B') { Serial.println("ESP => Bestof1");	send_serial("b"); changeBestOf(1); goto endserial; }
+	    else if (readchar == 'L') { Serial.println("ESP => Bestof3");	send_serial("l"); changeBestOf(3); goto endserial; }
+	    else if (readchar == 'K') { Serial.println("ESP => Bestof2");	send_serial("k"); changeBestOf(2); goto endserial; }
+	    else if (readchar == 'J') { Serial.println("ESP => Bestof1");	send_serial("j"); changeBestOf(1); goto endserial; }
 	    else if (readchar == 'A') { Serial.println("ESP => All Demos");	send_serial("a"); changeBestOf(0); goto endserial; }
-	    else if (readchar == 'X') { Serial.println("ESP => ChangePanel2");  changePanelConf(2); send_serial("x"); goto endserial; }
+	    else if (readchar == 'B') { Serial.println("ESP => ChangePanel2");  changePanelConf(2); send_serial("b"); goto endserial; }
 	    else if (readchar == 'C') { Serial.println("ESP => ChangePanel3");  changePanelConf(3); send_serial("c"); goto endserial; }
 	    else if (readchar == 'D') { Serial.println("ESP => ChangePanel4");  changePanelConf(4); send_serial("d"); goto endserial; }
 	    else if (readchar == 'E') { Serial.println("ESP => ChangePanel5");  changePanelConf(5); send_serial("e"); goto endserial; }
@@ -4932,7 +4944,7 @@ void Serial_Handler() {
 	#else
             // Any of these can be sent from rPI console by sending R + x, like Ri
 	    if (readchar == 'r') { Serial.println("Reboot"); reboot(); goto endserial; }
-	    else if (readchar == 'x') { changePanelConf(2); goto endserial; }
+	    else if (readchar == 'b') { changePanelConf(2); goto endserial; }
 	    else if (readchar == 'c') { changePanelConf(3); goto endserial; }
 	    else if (readchar == 'd') { changePanelConf(4); goto endserial; }
 	    else if (readchar == 'e') { changePanelConf(5); goto endserial; }
@@ -5264,7 +5276,7 @@ void actionProc(const char *pageName, const char *parameterName, int value, int 
 	break;
 
     case HTML_BESTOF:
-	Serial.print("Bestof 0-2: ");
+	Serial.print("Bestof 0-3: ");
 	Serial.println(value);
 	changeBestOf(value);
 	break;
@@ -5429,13 +5441,13 @@ void wildcardProc(OmXmlWriter &w, OmWebRequest &request, int ref1, void *ref2) {
 		// This is a perfect example of how you should never scan untrusted
 		// input, but honestly if specially crafted input causes a crash, I
 		// don't care :)
-		int d32, d64, d96bm, d96, d192, d192b;
+		unsigned int d32, d64, d96bm, d96, d192, d192b;
 		int index, dmap;
 		index = atoi(request.query[ix]);
-		if (7 == sscanf(request.query[++ix], "%d %d %d %d %d %d %d\n", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap)) {
+		if (7 == sscanf(request.query[++ix], "%1x %1x %1x %1x %1x %1x %d\n", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap)) {
 		    if (index >= 0 && index < DEMO_ARRAY_SIZE && dmap >= 0 && dmap < DEMO_ARRAY_SIZE) {
 			// Serial.printf("0:%s, 1:%s\n", request.query[0], request.query[1]);
-			w.putf("Got demo_list update for index %d: %d %d %d %d %d %d, mapped to %d<BR>\n", index, d32, d64, d96bm, d96, d192, d192b, dmap);
+			w.putf("Got demo_list update for index %d: %X %X %X %X %X %X, mapped to %d<BR>\n", index, d32, d64, d96bm, d96, d192, d192b, dmap);
 			demo_mapping[index].mapping = dmap;
 			demo_mapping[index].enabled[0] = d32;
 			demo_mapping[index].enabled[1] = d64;
@@ -5534,9 +5546,9 @@ void rebuild_main_page_local() {
     WebPages->addSlider(0, 1, "Text Demos Rotate",   actionProc, ROTATE_TEXT, HTML_ROTATE_TEXT);
     WebPages->addSlider(0, 1, "Image Scrolling ",   actionProc, SCROLL_IMAGE, HTML_SCROLL_IMAGE);
     if (PANELCONFNUM == 5) {
-        WebPages->addSlider(0, 2, "Dance/Drg/Tshirt", actionProc, SHOW_DEMO_SUBSET, HTML_BESTOF);
+        WebPages->addSlider(0, 3, "Dance/Drg/Tshirt/Grp4", actionProc, SHOW_DEMO_SUBSET, HTML_BESTOF);
     } else {
-        WebPages->addSlider(0, 2, "Enable BestOf 1 or 2", actionProc, SHOW_DEMO_SUBSET, HTML_BESTOF);
+        WebPages->addSlider(0, 3, "BestOf (0=All, 1-3)", actionProc, SHOW_DEMO_SUBSET, HTML_BESTOF);
     }
     WebPages->addSlider(0, 8, "Brightness", actionProc, current_brightness, HTML_BRIGHT);
     WebPages->addSlider("Speed",      actionProc, strip_speed, HTML_SPEED);
@@ -5577,7 +5589,7 @@ void rebuild_main_page_local() {
 	// actually it seems like it is now that PSRAM is turned off in SmartMatrix
 	size_t optlen = strlen(demo_list[demoidx(i)].name) + 16;
 	char *option = (char *) mallocordie("wifi addselectoption", optlen);
-	snprintf(option, optlen, "%03d->%03d/%1d: %s", i, pos, demo_mapping[pos].enabled[PANELCONFNUM], demo_list[demoidx(i)].name);
+	snprintf(option, optlen, "%03d->%03d/%1X: %s", i, pos, demo_mapping[pos].enabled[PANELCONFNUM], demo_list[demoidx(i)].name);
 	WebPages->addSelectOption(option, i);
 	demo_menu_str[demoidx(i)] = option;
     }
@@ -5656,7 +5668,7 @@ void register_config_page() {
 	for (uint16_t index = 0; index <= CFG_LAST_INDEX; index++) {
 	    uint16_t targetidx = demo_mapping[index].mapping;
 	    snprintf(lineidx, 5, "%04d", index);
-	    snprintf(mapstr, 16, "%d %d %d %d %d %d %03d", 
+	    snprintf(mapstr, 16, "%X %X %X %X %X %X %03d", 
 		demo_mapping[index].enabled[0],
 		demo_mapping[index].enabled[1],
 		demo_mapping[index].enabled[2],
@@ -5745,8 +5757,8 @@ void read_config_index() {
     uint16_t first_oor_idx = 0;
     int first_oor_dmap = 0;
     // Demo enabled for 24x32, 64x64 (BM), 64x96 (BM), 64x96 (Trance), 128x192
-    // 1: enables, 3 enables demo and adds to BestOf1 selection, 5 enable + BestOf2
-    int d32, d64, d96bm, d96, d192, d192b;
+    // hex 0..F: 1=enabled, 2=bestof1, 4=bestof2, 8=bestof3
+    unsigned int d32, d64, d96bm, d96, d192, d192b;
     int dmap;
     char pathname[] = FS_PREFIX "/demo_map.txt";
 
@@ -5767,7 +5779,7 @@ void read_config_index() {
     char line[160];
 
     while ( fgets(line, 160, file) != NULL) {
-	scanret = sscanf(line, "%d %d %d %d %d %d %d", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap);
+	scanret = sscanf(line, "%1x %1x %1x %1x %1x %1x %d", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap);
         // Serial.print(dmap);
         // Serial.print(" -> ");
         // Serial.println(line);
@@ -5785,7 +5797,7 @@ void read_config_index() {
     while (file && file.available()) {
 	String line = file.readStringUntil('\n');
         // d32 d64 d96bm d96 d192 d192b dmap sortpos (last column used only for resorting the file)
-	scanret = sscanf(line.c_str(), "%d %d %d %d %d %d %d", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap);
+	scanret = sscanf(line.c_str(), "%1x %1x %1x %1x %1x %1x %d", &d32, &d64, &d96bm, &d96, &d192, &d192b, &dmap);
     #endif // ARDUINOONPC
 	if (line[0] == '#' || scanret != 7) {
 	    Serial.print("Skipping ");
@@ -5830,7 +5842,7 @@ void read_config_index() {
             showconfline=1;
         #endif
             if (showconfline) {
-                Serial.printf("%3d: %d, %d, %d, %d, %d, %d -> %3d (ena:%d) => ", 
+                Serial.printf("%3d: %X, %X, %X, %X, %X, %X -> %3d (ena:%X) => ", 
                               index, d32, d64, d96bm, d96, d192, d192b,
                               dmap, demo_mapping[index].enabled[PANELCONFNUM]);
                 if (demo_list[demoidx(dmap)].name != NULL) {
@@ -5926,12 +5938,12 @@ void write_config_index(OmXmlWriter &w) {
 
     file.print("# last number is ignored by code but used for sorting\n");
     file.print("# :6,$!sort -k8 (or -k7 to edit and then -k8)\n");
-    file.print("# col6: dance / drg / tshirt           \n");
+    file.print("# hex 0-F: 1=ena,2=bo1,4=bo2,8=bo3 | col6: 1=dance/2=drg/4=tshirt/8=grp4\n");
     file.print("#           demo #                     \n");
     file.print("#               position in sorted file\n");
 
     for (uint16_t index = 0; index <= CFG_LAST_INDEX; index++) { 
-	snprintf(mapstr, 21, "%d %d %d %d %d %d %03d %03d\n", 
+	snprintf(mapstr, 21, "%X %X %X %X %X %X %03d %03d\n", 
 	    demo_mapping[index].enabled[0],
 	    demo_mapping[index].enabled[1],
 	    demo_mapping[index].enabled[2],
@@ -6267,6 +6279,15 @@ void setup() {
     Serial.println(GIF_CNT);
 
     // MATRIX_STATE is set in read_config_index()
+#ifdef NVRAM
+    if (get_hostname() == "BPackAnna") {
+	uint16_t anna_idx = demo_mapping[640].reverse; // demo_map idx 435 -> demo 640 ("FIF Anna")
+	if (anna_idx <= CFG_LAST_INDEX) {
+	    MATRIX_STATE = anna_idx;
+	    Serial.println("Hostname BPackAnna detected: starting on demo 640 (FIF Anna)");
+	}
+    }
+#endif
     MATRIX_DEMO = demo_mapping[MATRIX_STATE].mapping;
     Serial.print("First playable demo: ");
     Serial.print(MATRIX_STATE);
