@@ -256,6 +256,8 @@ uint16_t GIF_CNT = 0;
 //#include <Fonts/FreeMonoBold18pt7b.h>
 //#include <Fonts/FreeMonoBold24pt7b.h>
 #include "fonts.h"
+// Source: SmartMatrix Library (Pixelmatix), Author: Louis Beaudoin, License: MIT
+#include "FontGfx_apple8x13.h"
 
 // Choose your prefered pixmap
 #include "smileytongue24.h"
@@ -642,6 +644,7 @@ void display_stats() {
     // Reset to default font
     matrix->setFont();
     matrix->setTextSize(1);
+    matrix->setTextWrap(false);
     // not wide enough;
     if (mw<16) return;
     matrix->clear();
@@ -650,57 +653,112 @@ void display_stats() {
     // 16 can almost display 3 chars
     // 24 can display 4 chars
     // 32 can display 5 chars
-    matrix->setCursor(0, 0);
-    matrix->setTextColor(matrix->Color(255,0,0));
-    if (mw>10) matrix->print(mw/10);
-    matrix->setTextColor(matrix->Color(255,128,0));
-    matrix->print(mw % 10);
-    matrix->setTextColor(matrix->Color(0,255,0));
-    matrix->print('x');
-    // not wide enough to print 5 chars, go to next line
-    if (mw<25) {
-	if (mh==13) matrix->setCursor(6, 7);
-	else if (mh>=13) {
-	    matrix->setCursor(mw-12, 8);
-	} else {
-	    // we're not tall enough either, so we wait and display
-	    // the 2nd value on top.
-	    matrix_show();
-	    matrix->clear();
-	    matrix->setCursor(mw-11, 0);
-	}
-    }
-    matrix->setTextColor(matrix->Color(0,255,128));
-    matrix->print(mh/10);
-    matrix->setTextColor(matrix->Color(0,128,255));
-    matrix->print(mh % 10);
-    // enough room for a 2nd line
-    if ((mw>25 && mh >14) || mh>16) {
-	matrix->setCursor(0, mh-7);
-	matrix->setTextColor(matrix->Color(0,255,255));
-	if (mw>16) matrix->print('*');
-	matrix->setTextColor(matrix->Color(255,0,0));
-	matrix->print('R');
-	matrix->setTextColor(matrix->Color(0,255,0));
-	matrix->print('G');
-	matrix->setTextColor(matrix->Color(0,0,255));
-	matrix->print("B");
-	matrix->setTextColor(matrix->Color(255,255,0));
-	// this one could be displayed off screen, but we don't care :)
-	matrix->print("*");
-    }
+    const bool single_line_wide = (mh <= 14 && mw >= 25);
+    const int16_t y0 = (single_line_wide && mh > 7) ? (int16_t)((mh - 7) / 2) : 0;
 
-    if (mh >=31) {
-	matrix->setTextColor(matrix->Color(128,255,128));
-	matrix->setCursor(0, mh-14);
-	matrix->print(DEMO_CNT);
-	matrix->print(" demos");
-    }
-    if (mh >= 35) {
-	matrix->setTextColor(matrix->Color(255,128,128));
-	matrix->setCursor(0, mh-21);
-	matrix->print(BEST_CNT);
-	matrix->print(" best");
+    if (single_line_wide) {
+	// No room for more lines below: place *RGB*, demos, and best on the same line
+	auto draw_single_line = [&](int16_t x0) {
+	    matrix->setCursor(x0, y0);
+	    matrix->setTextColor(matrix->Color(255,0,0));
+	    if (mw>10) matrix->print(mw/10);
+	    matrix->setTextColor(matrix->Color(255,128,0));
+	    matrix->print(mw % 10);
+	    matrix->setTextColor(matrix->Color(0,255,0));
+	    matrix->print('x');
+	    matrix->setTextColor(matrix->Color(0,255,128));
+	    matrix->print(mh/10);
+	    matrix->setTextColor(matrix->Color(0,128,255));
+	    matrix->print(mh % 10);
+	    if (matrix->getCursorX() < (int16_t)mw) {
+		matrix->print(' ');
+		matrix->setTextColor(matrix->Color(0,255,255));
+		matrix->print('*');
+		matrix->setTextColor(matrix->Color(255,0,0));
+		matrix->print('R');
+		matrix->setTextColor(matrix->Color(0,255,0));
+		matrix->print('G');
+		matrix->setTextColor(matrix->Color(0,0,255));
+		matrix->print('B');
+		matrix->setTextColor(matrix->Color(255,255,0));
+		matrix->print('*');
+	    }
+	    if (matrix->getCursorX() < (int16_t)mw) {
+		matrix->setTextColor(matrix->Color(128,255,128));
+		matrix->print(' ');
+		matrix->print(DEMO_CNT);
+		matrix->print(" demos");
+	    }
+	    if (matrix->getCursorX() < (int16_t)mw) {
+		matrix->setTextColor(matrix->Color(128,128,255));
+		matrix->print(' ');
+		matrix->print(BEST_CNT);
+		matrix->print(" best");
+	    }
+	};
+
+	draw_single_line(0);
+	int16_t inked_w = matrix->getCursorX() - 1;
+	// If wide enough for a 2nd full copy with a yellow '|' separator, draw it again
+	if (inked_w > 0 && (inked_w * 2 + 4) <= (int16_t)mw) {
+	    int16_t x2 = ((int16_t)(mw / 2) >= inked_w + 4) ? (int16_t)(mw / 2) : (int16_t)(mw - inked_w);
+	    int16_t sep_x = (inked_w - 1 + x2) / 2;
+	    matrix->drawFastVLine(sep_x, y0, 7, matrix->Color(255,255,0));
+	    draw_single_line(x2);
+	}
+    } else {
+	matrix->setCursor(0, 0);
+	matrix->setTextColor(matrix->Color(255,0,0));
+	if (mw>10) matrix->print(mw/10);
+	matrix->setTextColor(matrix->Color(255,128,0));
+	matrix->print(mw % 10);
+	matrix->setTextColor(matrix->Color(0,255,0));
+	matrix->print('x');
+	// not wide enough to print 5 chars, go to next line
+	if (mw<25) {
+	    if (mh==13) matrix->setCursor(6, 7);
+	    else if (mh>=13) {
+		matrix->setCursor(mw-12, 8);
+	    } else {
+		// we're not tall enough either, so we wait and display
+		// the 2nd value on top.
+		matrix_show();
+		matrix->clear();
+		matrix->setCursor(mw-11, 0);
+	    }
+	}
+	matrix->setTextColor(matrix->Color(0,255,128));
+	matrix->print(mh/10);
+	matrix->setTextColor(matrix->Color(0,128,255));
+	matrix->print(mh % 10);
+	// enough room for a 2nd line
+	if ((mw>25 && mh >14) || mh>16) {
+	    matrix->setCursor(0, mh-7);
+	    matrix->setTextColor(matrix->Color(0,255,255));
+	    if (mw>16) matrix->print('*');
+	    matrix->setTextColor(matrix->Color(255,0,0));
+	    matrix->print('R');
+	    matrix->setTextColor(matrix->Color(0,255,0));
+	    matrix->print('G');
+	    matrix->setTextColor(matrix->Color(0,0,255));
+	    matrix->print("B");
+	    matrix->setTextColor(matrix->Color(255,255,0));
+	    // this one could be displayed off screen, but we don't care :)
+	    matrix->print("*");
+	}
+
+	if (mh >=31) {
+	    matrix->setTextColor(matrix->Color(128,255,128));
+	    matrix->setCursor(0, mh-14);
+	    matrix->print(DEMO_CNT);
+	    matrix->print(" demos");
+	}
+	if (mh >= 35) {
+	    matrix->setTextColor(matrix->Color(255,128,128));
+	    matrix->setCursor(0, mh-21);
+	    matrix->print(BEST_CNT);
+	    matrix->print(" best");
+	}
     }
 
     matrix_show();
@@ -3263,6 +3321,193 @@ uint8_t fence_demo(uint32_t demo) {
 }
 #endif
 
+// Wavy colored scrolling info banners designed for the 350x12 Fence (slots 053..056),
+// also manually callable on other displays. Uses Apple8x13 (from SmartMatrix / Pixelmatix,
+// MIT license) rendered directly via matrix->XY() for smooth wave + color shaders.
+// Written fresh for NeoMatrix-FastLED-IR (Apache v2.0).
+uint8_t fence_scroll_text(uint32_t choice) {
+    static const char *const kFenceTextMsgs[] = {
+        "You are watching NeoMatrix-FastLED-Wifi (github) running on ESP32-S3 with 12 line parallel output on FastLED of 350 WS2818 12V pixels each, with 10cm spacing.   From github.com/marcmerlin",
+        "The demos were written in C++ on Arduino over the last 10 years for other displays, and the game emulation ones were written by Google Gemini for fun",
+        "Power use: up to 300W when most LEDs are lit, took 2.5 days just to lay out and attach the LED strips with over 1000 twisty ties ;)",
+        "feedback: instagram.com/ledtranceguy or marc@merlins.org",
+    };
+    static constexpr float FENCE_TEXT_SPEED_PX_S = 48.0f;
+    static constexpr int8_t FENCE_TEXT_TRACKING  = 0;
+
+    if (choice >= ARRAY_SIZE(kFenceTextMsgs) || mw == 0 || mh == 0) {
+        MATRIX_RESET_DEMO = true;
+        return 0;
+    }
+
+    const GFXfont *font = &Apple8x13;
+    const uint8_t first = pgm_read_byte(&font->first);
+    const uint8_t last  = pgm_read_byte(&font->last);
+    const char *msg = kFenceTextMsgs[choice];
+
+    static float    scroll_x   = 0.0f;
+    static int32_t  text_w     = 0;
+    static uint32_t last_ms    = 0;
+    static uint32_t elapsed_ms = 0;
+
+    if (MATRIX_RESET_DEMO) {
+        Serial.print("Starting Fence Text Demo #");
+        Serial.println(choice);
+        MATRIX_RESET_DEMO = false;
+        elapsed_ms = 0;
+        last_ms = millis();
+        scroll_x = (float)mw;
+        text_w = 0;
+        for (const char *p = msg; *p; p++) {
+            unsigned char ch = (unsigned char)*p;
+            if (ch >= first && ch <= last) {
+                const GFXglyph *g = &font->glyph[ch - first];
+                text_w += (int32_t)pgm_read_byte(&g->xAdvance) + FENCE_TEXT_TRACKING;
+            }
+        }
+        if (text_w <= 0) {
+            MATRIX_RESET_DEMO = true;
+            return 0;
+        }
+    }
+
+    uint32_t now = millis();
+    uint32_t dt = now - last_ms;
+    last_ms = now;
+    if (dt == 0) dt = 1;
+    if (dt > 100) dt = 100;
+    elapsed_ms += dt;
+    scroll_x -= FENCE_TEXT_SPEED_PX_S * ((float)dt * 0.001f);
+
+    fill_solid(matrixleds, NUMMATRIX, CRGB::Black);
+    float t_sec = (float)elapsed_ms * 0.001f;
+
+    // Subtle dim ambient backdrop (low brightness so text stays crisp & legible)
+    if (choice == 0) {
+        // Dim twinkling night stars
+        for (uint16_t i = 0; i < 36; i++) {
+            uint16_t sx = (uint16_t)((i * 97U + 13U) % mw);
+            uint16_t sy = (uint16_t)((i * 5U + 2U) % mh);
+            uint8_t tw = sin8((uint8_t)(i * 37U + (elapsed_ms / 18U)));
+            uint8_t v = (tw > 140) ? (uint8_t)((tw - 140) / 3) : 0;
+            if (v) matrixleds[matrix->XY(sx, sy)] = CHSV(155 + (i & 31), 110, v);
+        }
+    } else if (choice == 1) {
+        // Dim synthwave edge scanlines (top & bottom rows only)
+        for (uint16_t x = 0; x < mw; x++) {
+            uint8_t w = sin8((uint8_t)(x * 3U - (elapsed_ms / 22U)));
+            uint8_t v = (uint8_t)(8 + (w >> 4));
+            matrixleds[matrix->XY(x, 0)] = CHSV(140 + (w >> 3), 240, v);
+            if (mh > 1) matrixleds[matrix->XY(x, mh - 1)] = CHSV(205 + (w >> 4), 240, v);
+        }
+    } else if (choice == 2) {
+        // Dim rising embers
+        for (uint16_t i = 0; i < 32; i++) {
+            uint16_t sx = (uint16_t)((i * 109U + 7U) % mw);
+            uint32_t phase = (elapsed_ms / (55U + (i & 7U) * 12U) + i * 3U) % mh;
+            uint16_t sy = (uint16_t)(mh - 1U - phase);
+            uint8_t v = (uint8_t)(34U - (phase * 28U) / mh);
+            matrixleds[matrix->XY(sx, sy)] = CHSV(10 + (i & 15), 255, v);
+        }
+    } else {
+        // Dim trance aurora ribbon on top/bottom edges
+        for (uint16_t x = 0; x < mw; x++) {
+            uint8_t hue = (uint8_t)(x * 2U - (elapsed_ms / 20U));
+            uint8_t v = (uint8_t)(10 + (sin8((uint8_t)(x * 4U + elapsed_ms / 18U)) >> 4));
+            matrixleds[matrix->XY(x, 0)] = CHSV(hue, 255, v);
+            if (mh > 1) matrixleds[matrix->XY(x, mh - 1)] = CHSV((uint8_t)(hue + 96), 255, v);
+        }
+    }
+
+    // base_y = 11 on 12px fence (caps/digits rows 1..9, descenders 4..11), centered on taller displays
+    const int base_y = (mh >= 12) ? ((int)(mh / 2) + 5) : (int)mh;
+    const int grad_top = base_y - 10;
+    int32_t pen_x = (int32_t)lroundf(scroll_x);
+
+    for (uint16_t ci = 0; msg[ci] != '\0'; ci++) {
+        unsigned char ch = (unsigned char)msg[ci];
+        if (ch < first || ch > last) continue;
+
+        const GFXglyph *g = &font->glyph[ch - first];
+        uint8_t  gw   = pgm_read_byte(&g->width);
+        uint8_t  gh   = pgm_read_byte(&g->height);
+        int32_t  xadv = (int32_t)pgm_read_byte(&g->xAdvance) + FENCE_TEXT_TRACKING;
+        int8_t   xoff = (int8_t)pgm_read_byte(&g->xOffset);
+        int8_t   yoff = (int8_t)pgm_read_byte(&g->yOffset);
+
+        // Cull glyphs completely outside the visible viewport
+        if (pen_x + xoff + (int32_t)gw < 0) {
+            pen_x += xadv;
+            continue;
+        }
+        if (pen_x + xoff >= (int32_t)mw) {
+            break;
+        }
+
+        uint16_t bo = pgm_read_word(&g->bitmapOffset);
+        // Gentle per-character wave (dy in {-1, 0, +1}) so glyphs never shear internally
+        int char_dy;
+        if (choice == 0) {
+            char_dy = (int)lroundf(1.0f * sinf((float)ci * 0.34f - t_sec * 2.8f));
+        } else if (choice == 1) {
+            char_dy = (int)lroundf(1.0f * sinf((float)ci * 0.38f - t_sec * 3.2f));
+        } else if (choice == 2) {
+            char_dy = (int)lroundf(1.0f * sinf((float)ci * 0.30f - t_sec * 2.4f));
+        } else {
+            char_dy = (int)lroundf(1.0f * sinf((float)ci * 0.42f - t_sec * 3.6f));
+        }
+
+        uint16_t bit = 0;
+        for (uint8_t yy = 0; yy < gh; yy++) {
+            for (uint8_t xx = 0; xx < gw; xx++) {
+                uint8_t b = pgm_read_byte(&font->bitmap[bo + (bit >> 3)]);
+                bool lit = (b & (0x80U >> (bit & 7U))) != 0;
+                bit++;
+                if (!lit) continue;
+
+                int32_t px = pen_x + (int32_t)xoff + (int32_t)xx;
+                if (px < 0 || px >= (int32_t)mw) continue;
+
+                int py = base_y + (int)yoff + (int)yy + char_dy;
+                if (py < 0 || py >= (int)mh) continue;
+
+                uint8_t row_f = (uint8_t)constrain(((py - grad_top) * 255) / 10, 0, 255);
+                CRGB col;
+                if (choice == 0) {
+                    // Horizontal flowing rainbow with vertical sheen
+                    uint8_t hue = (uint8_t)((px * 2) - (int)(elapsed_ms / 18U) + (int)yy * 6);
+                    col = CHSV(hue, 245, 255);
+                } else if (choice == 1) {
+                    // Synthwave cyan -> blue -> magenta vertical gradient + highlight glint
+                    uint8_t hue = (uint8_t)(128 + ((uint16_t)row_f * 96U) / 255U
+                                            + (sin8((uint8_t)(px * 2 - (int)(elapsed_ms / 24U))) >> 4));
+                    uint8_t sat = (sin8((uint8_t)(px * 3 - (int)(elapsed_ms / 12U))) > 240) ? 140 : 255;
+                    col = CHSV(hue, sat, 255);
+                } else if (choice == 2) {
+                    // Warm flame gradient: white-gold top -> orange mid -> crimson bottom
+                    uint8_t flk = sin8((uint8_t)(px * 7 + (int)(elapsed_ms / 14U))) >> 4;
+                    uint8_t hue = (row_f < 128)
+                        ? (uint8_t)(42 - ((uint16_t)row_f * 20U) / 128U)
+                        : (uint8_t)(22 - ((uint16_t)(row_f - 128) * 22U) / 127U);
+                    uint8_t sat = (row_f < 64) ? (uint8_t)(160 + row_f + flk) : 255;
+                    col = CHSV((uint8_t)(hue + (flk >> 2)), sat, 255);
+                } else {
+                    // Diagonal neon trance rainbow
+                    uint8_t hue = (uint8_t)(px * 3 + py * 18 - (int)(elapsed_ms / 14U));
+                    col = CHSV(hue, 255, 255);
+                }
+                matrixleds[matrix->XY((uint16_t)px, (uint16_t)py)] = col;
+            }
+        }
+        pen_x += xadv;
+    }
+
+    matrix_show();
+    if (scroll_x + (float)text_w >= -2.0f) return 1;
+    MATRIX_RESET_DEMO = true;
+    return 0;
+}
+
 uint8_t call_v4lcapture(uint32_t mirror) {
     static uint32_t state;
 
@@ -3429,7 +3674,7 @@ uint8_t white_test(uint32_t unused) {
 //   000:      NULL Demo
 //   001..0xx: General generated demos (001..016 active)
 //   0xx..049: Gemini demos in GemDemos, descending
-//   050..069: Scrolling text demos (050..052 active, 053..069 spare)
+//   050..069: Scrolling text demos (050..056 active, 057..069 spare)
 //   070..089: Multi-line text demos (070..072 active, 073..089 spare)
 //   090..129: Rotate-text demos growing down from 129 (090..103 spare, 104..129 active)
 //   130..159: TMED demos (130..144 active, 145..159 spare)
@@ -3503,14 +3748,14 @@ const Demo_Entry demo_list[DEMO_ARRAY_SIZE] = {
 /* 047 */ { "Meteor Race",             gem_demo, 2 },
 /* 048 */ { "DNA Helix",               gem_demo, 1 },
 /* 049 */ { "Windy Snowflakes",        gem_demo, 0 },
-// Scrolling text demos (050..069; 053..069 spare)
+// Scrolling text demos (050..069; 057..069 spare)
 /* 050 */ { "DoubleScroll <3 LEDs", DoublescrollText, 2 },    // 
 /* 051 */ { "ScrollBigtext", scrollBigtext, -1 },     // code of scrolling code
 /* 052 */ { "DoubleScroll Safety 3rd", DoublescrollText, 1 },
-/* 053 */ { "", NULL, -1 },
-/* 054 */ { "", NULL, -1 },
-/* 055 */ { "", NULL, -1 },
-/* 056 */ { "", NULL, -1 },
+/* 053 */ { "Fence Info Hardware",     fence_scroll_text, 0 },
+/* 054 */ { "Fence Info Code Gemini",  fence_scroll_text, 1 },
+/* 055 */ { "Fence Info Power Ties",   fence_scroll_text, 2 },
+/* 056 */ { "Fence Info Instagram",    fence_scroll_text, 3 },
 /* 057 */ { "", NULL, -1 },
 /* 058 */ { "", NULL, -1 },
 /* 059 */ { "", NULL, -1 },
@@ -6354,7 +6599,7 @@ void setup() {
     #ifdef NEOPIXEL_PIN
     delay((uint32_t) 1000);
     #else
-    delay((uint32_t) 2000);
+    delay((uint32_t) 6000);
     #endif
 
     if (DEMO_CNT == 0) {
