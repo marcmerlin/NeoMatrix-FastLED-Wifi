@@ -1930,7 +1930,7 @@ static void fd_megaman_init() {
     fd_retro_clear_sparks();
     auto &st = fd_retro.mega;
     st.x = 10.0f; st.dir = 1; st.mode = 0; st.mode_ms = 0.0f; st.shot_cd = 200.0f;
-    st.hurt_ms = 0.0f; st.dead_ms = 0.0f; st.respawn_cd = 2400.0f; st.hp = 1;
+    st.hurt_ms = 0.0f; st.dead_ms = 0.0f; st.respawn_cd = 800.0f; st.hp = 1;
     st.dodge_ok = (random8() < 236);
     for (uint8_t i = 0; i < 6; i++) {
         st.shot_active[i] = false;
@@ -2008,7 +2008,7 @@ static void fd_pat_megaman(float delta_ms) {
     // Periodically respawn a Mettaur on the far side so enemies are always active!
     st.respawn_cd -= delta_ms;
     if (st.respawn_cd <= 0.0f) {
-        st.respawn_cd = 2400.0f;
+        st.respawn_cd = 800.0f;
         uint8_t cap = (mw >= 160) ? 6 : 2;
         for (uint8_t m = 0; m < cap; m++) {
             if (!st.met_alive[m]) {
@@ -2559,7 +2559,7 @@ static void fd_pat_kirby(float delta_ms) {
                 st.wad_x[i] -= (float)st.dir * 0.065f * delta_ms;
                 if (ahead < 8.0f) {
                     st.wad_alive[i] = false;
-                    st.wad_respawn[i] = 2000.0f + (float)random8(120) * 10.0f;
+                    st.wad_respawn[i] = 667.0f + (float)random8(40) * 10.0f;
                 }
             }
         }
@@ -2612,7 +2612,7 @@ static void fd_pat_kirby(float delta_ms) {
                 if (!st.wad_alive[i]) continue;
                 if (fabsf(st.star_x - (st.wad_x[i] + 3.0f)) < 5.0f) {
                     st.wad_alive[i] = false;
-                    st.wad_respawn[i] = 2000.0f + (float)random8(120) * 10.0f;
+                    st.wad_respawn[i] = 667.0f + (float)random8(40) * 10.0f;
                     st.star_active = false;
                     for (uint8_t p = 0; p < 8; p++)
                         fd_retro_spark(st.wad_x[i] + 3.0f, (float)(gy - 3), ((float)random8(26) - 13.0f) * 0.0015f, -0.012f, CHSV((uint8_t)(p * 32), 255, 255), 230);
@@ -2638,7 +2638,7 @@ static void fd_pat_kirby(float delta_ms) {
         }
     }
 
-    // Waddle Dees (respawn 4-6.4s after death on far half of fence; bonk Kirby if he fails to inhale/float)
+    // Waddle Dees (respawn 1.3-2.1s after death on far half of fence; bonk Kirby if he fails to inhale/float)
     uint8_t wad_cap = (mw >= 140) ? 5 : 2;
     for (uint8_t i = 0; i < wad_cap; i++) {
         if (!st.wad_alive[i]) {
