@@ -764,6 +764,39 @@ void display_stats() {
     matrix_show();
 }
 
+void display_ota_flashing() {
+    if (!matrix || !matrixleds || mw == 0 || mh == 0) return;
+
+    static const char kOtaMsg[] = "Flashing.... ";
+    matrix->setPassThruColor();
+    matrix->setFont();
+    matrix->setTextSize(1);
+    matrix->setTextColor(matrix->Color(255, 255, 0));
+    matrix->clear();
+
+    if (mh <= 14) {
+	// Single-line display (e.g. 350x12 fence): center vertically and repeat across width
+	matrix->setTextWrap(false);
+	const int16_t y0 = (mh > 7) ? (int16_t)((mh - 7) / 2) : 0;
+	matrix->setCursor(0, y0);
+	uint16_t guard = (mw / 6) + 2;
+	while (matrix->getCursorX() < (int16_t)mw && guard--) {
+	    matrix->print(kOtaMsg);
+	}
+    } else {
+	// Multi-line display: wrap continuously until the full height is filled
+	matrix->setTextWrap(true);
+	matrix->setCursor(0, 0);
+	uint16_t guard = ((mw / 6 + 1) * (mh / 8 + 1)) + 4;
+	while (matrix->getCursorY() < (int16_t)mh && guard--) {
+	    matrix->print(kOtaMsg);
+	}
+	matrix->setTextWrap(false);
+    }
+
+    matrix_show();
+}
+
 
 void font_test() {
     static uint16_t cnt=1;
@@ -3327,7 +3360,7 @@ uint8_t fence_demo(uint32_t demo) {
 // Written fresh for NeoMatrix-FastLED-IR (Apache v2.0).
 uint8_t fence_scroll_text(uint32_t choice) {
     static const char *const kFenceTextMsgs[] = {
-        "You are watching NeoMatrix-FastLED-Wifi (github) running on ESP32-S3 with 12 line parallel output on FastLED of 350 WS2818 12V pixels each, with 10cm spacing.   From github.com/marcmerlin",
+        "You are watching NeoMatrix-FastLED-Wifi (github) running on ESP32-S3 with 12 line parallel output on FastLED running 350 WS2818 12V pixels each, with 10cm spacing.   From github.com/marcmerlin",
         "The demos were written in C++ on Arduino over the last 10 years for other displays, and the game emulation ones were written by Google Gemini for fun",
         "Power use: up to 300W when most LEDs are lit, took 2.5 days just to lay out and attach the LED strips with over 1000 twisty ties ;)",
         "feedback: instagram.com/ledtranceguy or marc@merlins.org",
@@ -6213,6 +6246,7 @@ void loop() {
     }
     #ifdef WIFI
         wifi_loop();
+        if (ota_in_progress) return;
     #endif
 #endif
 
@@ -6427,7 +6461,7 @@ void setup() {
         uint32_t i = 100;
 	// Bring wifi up early to allow renaming files if they cause a crash
 	show_free_mem("Before Wifi");
-        wifi_setup(rebuild_main_page_local);
+        wifi_setup(rebuild_main_page_local, display_ota_flashing);
 	setup_html();
 	show_free_mem("After Wifi/Before SPIFFS/FFat/LittleFS");
 
